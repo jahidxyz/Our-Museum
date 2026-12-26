@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Our Museum — a gallery for two</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<main id="create">
+  <div id="langs"><button type="button" data-lang="en">English</button><button type="button" data-lang="ru">Русский</button></div>
+  <header><h1 data-t="pageTitle"></h1><p data-t="tagline"></p></header>
+  <form id="form" autocomplete="off">
+    <section>
+      <h2 data-t="museumSec"></h2>
+      <label><span data-t="langLabel"></span><select name="lang"><option value="en">English</option><option value="ru">Русский</option></select></label>
+      <label><span data-t="titleLabel"></span><input name="title" maxlength="40" data-ph="museum"></label>
+      <label><span data-t="welcomeLabel"></span><textarea name="message" maxlength="160" rows="2" data-ph="welcomePh"></textarea></label>
+      <label><span data-t="wallsLabel"></span><select name="theme"><option value="ruby" data-t="ruby"></option><option value="emerald" data-t="emerald"></option><option value="sapphire" data-t="sapphire"></option><option value="ivory" data-t="ivory"></option></select></label>
+    </section>
+    <section id="people"></section>
+    <section>
+      <h2><span data-t="photos"></span> <small id="count">0 / 12</small></h2>
+      <p class="hint" data-t="photosHint"></p>
+      <label class="drop"><span data-t="add"></span><input id="files" type="file" accept="image/*" multiple hidden></label>
+      <ul id="thumbs"></ul>
+    </section>
+    <p id="err" role="alert"></p>
+    <button type="button" id="preview" class="ghost" data-t="preview"></button>
+    <button type="submit" id="make" data-t="create"></button>
+  </form>
+  <div id="done" hidden>
+    <h2 data-t="ready"></h2>
+    <p data-t="send"></p>
+    <input id="plink" readonly><button data-copy="plink" data-t="copyPartner"></button>
+    <p data-t="keep"></p>
+    <input id="hlink" readonly><button data-copy="hlink" class="ghost" data-t="copyMine"></button>
+  </div>
+</main>
+
+<div id="museum" hidden>
+  <canvas id="c"></canvas>
+  <div id="tags"></div>
+  <div id="hud" hidden>
+    <button id="back" hidden data-t="close"></button>
+    <button id="sound">♪</button>
+    <div id="status"></div>
+    <button id="skip" hidden data-t="skip"></button>
+    <div id="say" hidden><p></p><button id="next"></button></div>
+    <nav>
+      <button data-act="tour" data-t="tour"></button><button data-act="hug" data-t="hug"></button><button data-act="kiss" data-t="kiss"></button><button data-act="dance" data-t="dance"></button><button data-act="sit" data-t="sit"></button><button data-act="wave" data-t="wave"></button><button data-act="heart">♥</button>
+    </nav>
+  </div>
+  <div id="fade"></div>
+  <div id="end" hidden><h2></h2><p></p><button id="again" data-t="again"></button><button id="stay" class="ghost" data-t="stay"></button></div>
+  <div id="load"><h1></h1><p class="from"></p><div class="bar"><i></i></div><p class="pct"></p><button id="enter" hidden data-t="enter"></button></div>
+  <div id="zoom" hidden><img alt=""><p></p></div>
+</div>
+<script src="/config.js"></script>
+<script src="/i18n.js"></script>
+<script src="/gl.js"></script>
+<script src="/avatar.js"></script>
+<script src="/garden.js"></script>
+<script src="/museum.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

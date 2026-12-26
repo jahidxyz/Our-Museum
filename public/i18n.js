@@ -1,0 +1,51 @@
+// English and Russian. Arrays are [male, female] forms, chosen by the host's character.
+const STRINGS = {
+  en: {
+    pageTitle: 'Our Museum', tagline: 'A flower garden, a royal gallery of your memories, one link to send.', museumSec: 'The museum',
+    titleLabel: 'Title', museum: 'Our Museum', welcomeLabel: 'Welcome words (write them in your partner’s language)', welcomePh: 'I made this for you.',
+    langLabel: 'Language your partner will see', wallsLabel: 'Royal hall', ruby: 'Ruby red', emerald: 'Emerald', sapphire: 'Sapphire', ivory: 'Ivory',
+    you: 'You', partner: 'Your partner', name: 'Name', yourName: 'Your name', theirName: 'Their name', sub: 'Title under name', optional: 'optional',
+    character: 'Character', male: 'Male', female: 'Female', outfit: 'Outfit colour', photos: 'Photos', photosHint: 'The first photo gets the grand wall facing the entrance.',
+    add: '+ Add photos', captionPh: 'Caption, e.g. Our first trip', preview: 'Preview the story', create: 'Create my link', uploading: 'Uploading…',
+    ready: 'Your museum is ready', send: 'Send this to your partner:', copyPartner: 'Copy partner link', keep: 'Keep this one for yourself. Open it to walk in as your own character:', copyMine: 'Copy my link', copied: 'Copied ✓',
+    needPhoto: 'Add at least one photo first.', maxPhotos: 'Up to 12 photos.', badFile: 'Could not read {file}. Use a JPG or PNG.', demo: 'This is a preview copy. Share links work once the site is hosted.',
+    tooMany: 'Too many rooms from this network. Try again in an hour.', notFound: 'This museum was not found.', uploadFail: 'Upload failed. Try fewer photos.', photoFail: 'A photo did not load.',
+    close: '✕ Close preview', skip: 'Skip', musicOn: '♪ Music on', musicOff: '♪ Music off', tour: 'Tour', hug: 'Hug', kiss: 'Kiss', dance: 'Dance', sit: 'Sit', wave: 'Wave',
+    from: 'From {host} · To {guest}', preparing: 'Preparing your museum', loaded: 'Ready', enter: 'Enter', next: 'Next', finish: 'Finish',
+    here: '{name} is here with you', notHere: '{name} is not here yet', sayHug: 'Come here', sayDance: 'Dance with me', saySit: 'Sit with me', sayWave: 'Hi!',
+    garden: '{guest}, I grew this garden for you ♥', isHere: '{host} is here. Take my hand?', takeHand: 'Take hand',
+    leg1: 'Every flower here is for you. None of them will ever wilt.', leg2: 'Walk slowly with me. I like this part best, the one beside you.', leg3: 'The sun is setting, {guest}. Come, I have one more thing to show you.',
+    after: 'After you ♥', welcome: 'Welcome to “{title}”. These are our memories.', startTour: 'Start tour', memory: 'Memory {i} of {n}', oneMore: 'One more thing',
+    love: 'I love you, {guest} ♥', forYou: 'for you', end: 'The End', again: 'Watch again', stay: 'Stay in the museum', done: 'That was our museum. Stay as long as you like.'
+  },
+  ru: {
+    pageTitle: 'Наш музей', tagline: 'Цветочный сад, королевская галерея воспоминаний и одна ссылка.', museumSec: 'Музей',
+    titleLabel: 'Название', museum: 'Наш музей', welcomeLabel: 'Приветствие (напишите на языке партнёра)', welcomePh: 'Это для тебя.',
+    langLabel: 'Язык, который увидит партнёр', wallsLabel: 'Королевский зал', ruby: 'Рубиновый', emerald: 'Изумрудный', sapphire: 'Сапфировый', ivory: 'Слоновая кость',
+    you: 'Вы', partner: 'Ваш партнёр', name: 'Имя', yourName: 'Ваше имя', theirName: 'Имя партнёра', sub: 'Подпись под именем', optional: 'необязательно',
+    character: 'Персонаж', male: 'Мужчина', female: 'Женщина', outfit: 'Цвет одежды', photos: 'Фотографии', photosHint: 'Первое фото висит на главной стене напротив входа.',
+    add: '+ Добавить фото', captionPh: 'Подпись, например: Наша первая поездка', preview: 'Посмотреть историю', create: 'Создать ссылку', uploading: 'Загрузка…',
+    ready: 'Ваш музей готов', send: 'Отправьте это партнёру:', copyPartner: 'Копировать ссылку партнёра', keep: 'Эту оставьте себе. По ней вы войдёте своим персонажем:', copyMine: 'Копировать мою ссылку', copied: 'Скопировано ✓',
+    needPhoto: 'Сначала добавьте хотя бы одно фото.', maxPhotos: 'Не больше 12 фото.', badFile: 'Не удалось прочитать {file}. Нужен JPG или PNG.', demo: 'Это пробная копия. Ссылки заработают после размещения сайта.',
+    tooMany: 'Слишком много комнат из этой сети. Попробуйте через час.', notFound: 'Музей не найден.', uploadFail: 'Не удалось загрузить. Попробуйте меньше фото.', photoFail: 'Одно из фото не загрузилось.',
+    close: '✕ Закрыть', skip: 'Пропустить', musicOn: '♪ Музыка', musicOff: '♪ Без звука', tour: 'Экскурсия', hug: 'Обнять', kiss: 'Поцелуй', dance: 'Танец', sit: 'Сесть', wave: 'Привет',
+    from: 'От кого: {host} · Для: {guest}', preparing: 'Готовим ваш музей', loaded: 'Готово', enter: 'Войти', next: 'Дальше', finish: 'Конец',
+    here: '{name} сейчас здесь', notHere: '{name} ещё не здесь', sayHug: 'Иди ко мне', sayDance: 'Потанцуй со мной', saySit: 'Посиди со мной', sayWave: 'Привет!',
+    garden: ['{guest}, я вырастил этот сад для тебя ♥', '{guest}, я вырастила этот сад для тебя ♥'], isHere: '{host} рядом. Дашь мне руку?', takeHand: 'Взять за руку',
+    leg1: 'Все цветы здесь для тебя. Ни один из них не завянет.', leg2: 'Пойдём не спеша. Больше всего мне нравится идти рядом с тобой.', leg3: 'Солнце садится, {guest}. Пойдём, я хочу показать тебе ещё кое-что.',
+    after: 'Только после тебя ♥', welcome: 'Добро пожаловать в «{title}». Это наши воспоминания.', startTour: 'Начать', memory: 'Воспоминание {i} из {n}', oneMore: 'И ещё кое-что',
+    love: 'Я люблю тебя, {guest} ♥', forYou: 'для тебя', end: 'Конец', again: 'Посмотреть снова', stay: 'Остаться в музее', done: 'Это был наш музей. Оставайся сколько хочешь.'
+  }
+};
+let LANG = (navigator.language || '').startsWith('ru') ? 'ru' : 'en', GENDER = 'male';
+function t(key, vars = {}) {
+  let s = STRINGS[LANG][key];
+  if (Array.isArray(s)) s = s[GENDER === 'female' ? 1 : 0];
+  return s.replace(/\{(\w+)\}/g, (m, k) => vars[k] === undefined ? m : vars[k]);
+}
+// fill every element marked with data-t (text) or data-ph (placeholder)
+function translate(root = document) {
+  document.documentElement.lang = LANG;
+  root.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
+  root.querySelectorAll('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
+}

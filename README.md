@@ -1,1 +1,23 @@
-# Our-Museum
+# Our Museum
+A 3D flower garden and gallery for two. Upload photos, pick two characters, send one link. No login.
+English and Russian: the host picks the language the partner sees.
+
+The story: the host meets the guest in the garden, takes their hand, walks them through the flowers
+and the gate into the museum, tours the photos, then a kiss and a night-sky ending.
+
+## Run locally
+    npm install
+    npm start          # http://localhost:3000   (without MONGO_URL, saves to ./data)
+
+## Deploy: Railway (server + database) and Cloudflare (site)
+1. Railway: New project -> Deploy from GitHub repo.
+2. In the same project: + New -> Database -> MongoDB.
+3. On the server service, Variables: add `MONGO_URL` = `${{MongoDB.MONGO_URL}}`.
+4. Server service, Settings -> Networking -> Generate Domain.
+5. Put that address in `public/config.js`.
+6. Cloudflare: Workers & Pages -> Create -> import this repo. For Pages, output directory is `public` and there is no build command.
+7. Optional: on Railway set `ALLOWED_ORIGIN` to the Cloudflare address.
+
+## Links
+- Partner link: `/m/<id>`
+- Your own link: `/m/<id>#me=<key>` (walk in as the host; live together with your partner)
