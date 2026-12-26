@@ -43,7 +43,9 @@ function fileStore(dir) {
 }
 
 module.exports = async () => {
-  const url = process.env.MONGO_URL || process.env.MONGODB_URL;
+  // ignore spaces, quotes or backticks pasted around the value
+  const url = (process.env.MONGO_URL || process.env.MONGODB_URL || '').replace(/^[\s"'`]+|[\s"'`]+$/g, '');
+  if (url && !/^mongodb(\+srv)?:\/\//.test(url)) throw new Error('MONGO_URL is wrong: it must be the reference ${{MongoDB.MONGO_URL}} (or an address starting with mongodb://).');
   if (url) return mongoStore(url);
   // on Railway, files would be wiped at every deploy: refuse to start without the database
   if (process.env.RAILWAY_ENVIRONMENT) throw new Error('Set MONGO_URL on this Railway service.');
