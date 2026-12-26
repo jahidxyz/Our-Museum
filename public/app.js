@@ -128,7 +128,7 @@
   setUI(ui);
   form.elements.lang.value = ui; examples();
   form.elements.lang.onchange = examples;
-  const m = /^\/(?:m\/([\w-]{12})|([\w-]{8}))$/.exec(location.pathname);
+  const m = /^\/(?:m\/([\w-]{12})|([\w-]{8}|[\w-]{12}))$/.exec(location.pathname);
   if (m && !window.DEMO) {
     $('#create').hidden = true;
     const hash = new URLSearchParams(location.hash.slice(1));
