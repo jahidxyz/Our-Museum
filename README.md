@@ -18,6 +18,9 @@ and the gate into the museum, tours the photos, then a kiss and a night-sky endi
 6. Cloudflare: Workers & Pages -> Create -> import this repo. For Pages, output directory is `public` and there is no build command.
 7. Optional: on Railway set `ALLOWED_ORIGIN` to the Cloudflare address.
 
+## Editing
+Open your own link and tap **Edit museum**: names, photos (add, replace, reorder, remove), captions and tour words. The partner link stays the same.
+
 ## Links
 - Partner link: `/m/<id>`
 - Your own link: `/m/<id>#me=<key>` (walk in as the host; live together with your partner)

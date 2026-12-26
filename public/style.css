@@ -59,3 +59,10 @@ form>button,#done button{width:100%;margin-top:8px}
 #langs button{background:#34313f;padding:8px 14px;font-size:13px}#langs button.on{background:#b8923f}
 #tags.hide .tag,#tags.hide .bubble{visibility:hidden}
 #hud:not(.story) #say{bottom:calc(110px + env(safe-area-inset-bottom))}
+#thumbs button{padding:8px 10px}
+#thumbs img{cursor:pointer;flex:none}
+#saved p{margin:8px 0 14px}#saved button{width:100%}
+#load button{width:220px}
+#thumbs li{flex-wrap:wrap}
+#thumbs input{flex:1 1 calc(100% - 70px)}
+#thumbs button:first-of-type{margin-left:auto}

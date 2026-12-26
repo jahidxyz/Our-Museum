@@ -111,6 +111,12 @@ const Museum = (() => {
     a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; a.bubble.textContent = text; a.sayT = secs; $('#tags').appendChild(a.bubble);
   }
 
+  // the host's own words for the tour, or the standard ones
+  const words = (name, vars = {}) => {
+    const own = room.lines && room.lines[name];
+    return own ? own.replace(/\{(\w+)\}/g, (m, k) => vars[k] === undefined ? m : vars[k]) : t(name, vars);
+  };
+
   async function open(data, opts = {}) {
     close();
     LANG = opts.lang || data.lang || 'en'; GENDER = data.host.gender; translate();
@@ -118,6 +124,7 @@ const Museum = (() => {
     key = opts.key || null; live = !!room.id; theme = THEMES[room.theme] || THEMES.ruby; ride = null; viewing = false;
     $('#museum').hidden = false; $('#load').hidden = false; $('#hud').hidden = true; $('#enter').hidden = true; $('#zoom').hidden = true; $('#end').hidden = true; $('#fade').classList.remove('on');
     $('#back').hidden = !opts.onClose; $('#back').onclick = () => { close(); opts.onClose(); };
+    $('#edit').hidden = !opts.onEdit; $('#edit').onclick = () => { close(); opts.onEdit(); };
     $('#load h1').textContent = room.title;
     $('#load .from').textContent = t('from', { host: room.host.name, guest: room.partner.name });
     $('.pct').textContent = t('preparing'); $('.bar i').style.width = '0';
@@ -253,9 +260,9 @@ const Museum = (() => {
     hearts(h); Sound.chime();
     // 3. the garden tour
     shot = follow(3.7, 1.1, 2.3);
-    const legs = [[20, 11, t('leg1'), follow(3.7, 1.1, 2.3), .35],
-                  [11, 2, t('leg2'), follow(.5, 3.6, 1.7, .2), .7],
-                  [2, -8, t('leg3', { guest: P }), follow(-2.8, .2, 1.9, -.4), 1.05]];
+    const legs = [[20, 11, words('leg1', { guest: P }), follow(3.7, 1.1, 2.3), .35],
+                  [11, 2, words('leg2', { guest: P }), follow(.5, 3.6, 1.7, .2), .7],
+                  [2, -8, words('leg3', { guest: P }), follow(-2.8, .2, 1.9, -.4), 1.05]];
     for (const [from, to, text, cam_, time] of legs) {
       shot = cam_;
       const walking = stroll(from, to), start = skyTime, T = clock;
@@ -266,7 +273,7 @@ const Museum = (() => {
     // 4. through the gate
     shot = follow(4.2, 0, 2.2, 3);
     await stroll(-8, -9.6);
-    speak(h, t('after'), 3);
+    speak(h, words('after', { guest: P }), 3);
     await until(dt => (gate = Math.min(1, gate + dt*.55)) === 1);
     stroll(-9.6, -12.4);
     await sleep(1.6); await fade(true);
@@ -278,7 +285,7 @@ const Museum = (() => {
     shot = () => { const k = Math.min(1, (clock - S)/7); return { eye: [0, 3.9, 10.7], at: [Math.sin(k*Math.PI*2)*7, 1.6, -4] }; };
     shot.snap = true;
     await fade(false);
-    await line(t('welcome', { title: room.title }), 8, t('startTour'));
+    await line(words('welcome', { title: room.title, guest: P }), 8, t('startTour'));
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i], spot = viewSpot(f, 0);
       look(f);
@@ -301,7 +308,7 @@ const Museum = (() => {
     Sound.chime(); hearts(h);
     await sleep(2.2); hearts(g);
     await sleep(2.6);
-    speak(h, t('love', { guest: P }), 4);
+    speak(h, words('love', { guest: P }), 4);
     await sleep(3);
     // 7. ending: night in the garden
     await fade(true);
@@ -309,7 +316,7 @@ const Museum = (() => {
     pairAt(pathX(9), 9, Math.PI); h.pose = g.pose = 'idle';
     const x = pathX(9);
     shot = () => ({ eye: [x, 2.1, 15.5], at: [x, 2.7, 4] }); shot.snap = true;
-    G.write(t('forYou'), [x, 4.1, 4], 6.2);
+    G.write(words('forYou'), [x, 4.1, 4], 6.2);
     await fade(false);
     await sleep(8);
     $('#end h2').textContent = t('end');
@@ -428,7 +435,7 @@ const Museum = (() => {
     tour.i++;
     if (tour.i >= frames.length) {
       endTour(); me.hold = other.hold = 0;
-      return startPair('hug', () => { speak(other.online ? me : actors.host, t('love', { guest: room.partner.name }), 6); showSay(t('done'), t('dance'), () => startPair('dance')); });
+      return startPair('hug', () => { speak(other.online ? me : actors.host, words('love', { guest: room.partner.name }), 6); showSay(t('done'), t('dance'), () => startPair('dance')); });
     }
     const f = frames[tour.i], spot = viewSpot(f, 0);
     goal = null; look(f);

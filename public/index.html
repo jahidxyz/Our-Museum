@@ -26,10 +26,21 @@
       <label class="drop"><span data-t="add"></span><input id="files" type="file" accept="image/*" multiple hidden></label>
       <ul id="thumbs"></ul>
     </section>
+    <section>
+      <h2 data-t="wordsSec"></h2>
+      <p class="hint" data-t="wordsHint"></p>
+      <div id="lines"></div>
+    </section>
     <p id="err" role="alert"></p>
     <button type="button" id="preview" class="ghost" data-t="preview"></button>
     <button type="submit" id="make" data-t="create"></button>
   </form>
+  <div id="saved" hidden>
+    <h2 data-t="savedTitle"></h2>
+    <p data-t="savedText"></p>
+    <button type="button" id="view" data-t="view"></button>
+  </div>
+  <input id="swap" type="file" accept="image/*" hidden>
   <div id="done" hidden>
     <h2 data-t="ready"></h2>
     <p data-t="send"></p>
@@ -54,7 +65,7 @@
   </div>
   <div id="fade"></div>
   <div id="end" hidden><h2></h2><p></p><button id="again" data-t="again"></button><button id="stay" class="ghost" data-t="stay"></button></div>
-  <div id="load"><h1></h1><p class="from"></p><div class="bar"><i></i></div><p class="pct"></p><button id="enter" hidden data-t="enter"></button></div>
+  <div id="load"><h1></h1><p class="from"></p><div class="bar"><i></i></div><p class="pct"></p><button id="enter" hidden data-t="enter"></button><button id="edit" class="ghost" hidden data-t="edit"></button></div>
   <div id="zoom" hidden><img alt=""><p></p></div>
 </div>
 <script src="/config.js"></script>

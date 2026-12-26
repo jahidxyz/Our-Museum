@@ -25,31 +25,58 @@ function readBody(req, limit) {
   });
 }
 
+// photo numbers of a room (rooms made before editing existed are numbered 0, 1, 2…)
+const filesOf = room => room.files || room.captions.map((c, i) => i);
+const LINES = { leg1: 140, leg2: 140, leg3: 140, welcome: 140, after: 80, love: 80, forYou: 16 };
+
+// check what the browser sent; `old` is the room being edited
+function parse(b, old) {
+  const have = old ? filesOf(old) : [];
+  let next = old ? old.next || have.length : 0;
+  const files = [], captions = [], added = [];
+  for (const p of (Array.isArray(b.photos) ? b.photos.slice(0, MAX_PHOTOS) : [])) {
+    if (old && p && have.includes(p.keep) && !files.includes(p.keep)) files.push(p.keep);
+    else {
+      const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(p && p.data || '');
+      const buf = m && Buffer.from(m[1], 'base64');
+      if (!buf || buf[0] !== 0xff || buf[1] !== 0xd8) return { error: 'One of the photos could not be read.' };
+      added.push([next, buf]); files.push(next++);
+    }
+    captions.push(clean(p.caption, 60));
+  }
+  if (!files.length) return { error: 'Add at least one photo.' };
+  const lines = {};
+  for (const [k, n] of Object.entries(LINES)) { const v = clean(b.lines && b.lines[k], n); if (v) lines[k] = v; }
+  const fields = {
+    title: clean(b.title, 40), message: clean(b.message, 160),
+    theme: ['ruby', 'emerald', 'sapphire', 'ivory'].includes(b.theme) ? b.theme : 'ruby',
+    lang: b.lang === 'ru' ? 'ru' : 'en',
+    host: person(b.host), partner: person(b.partner),
+    captions, files, next, lines
+  };
+  return { fields, added, removed: have.filter(n => !files.includes(n)) };
+}
+
 async function createRoom(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
   const now = Date.now(), recent = (hits.get(ip) || []).filter(t => now - t < 3600e3);
   if (recent.length >= 20) return send(res, 429, { error: 'Too many rooms from this network. Try again in an hour.' });
-  const b = await readBody(req, MAX_BODY);
-  const photos = Array.isArray(b.photos) ? b.photos.slice(0, MAX_PHOTOS) : [];
-  if (!photos.length) return send(res, 400, { error: 'Add at least one photo.' });
-  const bufs = photos.map(p => {
-    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(p && p.data || '');
-    const buf = m && Buffer.from(m[1], 'base64');
-    return buf && buf[0] === 0xff && buf[1] === 0xd8 ? buf : null;
-  });
-  if (bufs.some(x => !x)) return send(res, 400, { error: 'One of the photos could not be read.' });
+  const { error, fields, added } = parse(await readBody(req, MAX_BODY));
+  if (error) return send(res, 400, { error });
   const id = crypto.randomBytes(9).toString('base64url'), key = crypto.randomBytes(9).toString('base64url');
-  const room = {
-    id, key, created: now, title: clean(b.title, 40), message: clean(b.message, 160),
-    theme: ['ruby', 'emerald', 'sapphire', 'ivory'].includes(b.theme) ? b.theme : 'ruby',
-    lang: b.lang === 'ru' ? 'ru' : 'en',
-    host: person(b.host), partner: person(b.partner),
-    captions: photos.map(p => clean(p.caption, 60))
-  };
-  try { await store.save(room, bufs); }
+  try { await store.save({ id, key, created: now, ...fields }, added); }
   catch (e) { console.error('save failed:', e.message); return send(res, 500, { error: 'Could not save. Try again.' }); }
   recent.push(now); hits.set(ip, recent);
   send(res, 201, { id, key });
+}
+
+// only the person holding the private link may change a museum
+async function updateRoom(req, res, room) {
+  const { error, fields, added, removed } = parse(await readBody(req, MAX_BODY), room);
+  if (error) return send(res, 400, { error });
+  try { await store.update({ ...room, ...fields, updated: Date.now() }, added, removed); }
+  catch (e) { console.error('update failed:', e.message); return send(res, 500, { error: 'Could not save. Try again.' }); }
+  send(res, 200, { id: room.id });
 }
 
 function broadcast(id, from, data) {
@@ -70,13 +97,17 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/rooms' && req.method === 'POST') return await createRoom(req, res);
 
-    const m = /^\/api\/rooms\/([\w-]{12})(?:\/(photo|live)(?:\/(\d{1,2}))?)?$/.exec(url.pathname);
+    const m = /^\/api\/rooms\/([\w-]{12})(?:\/(photo|live)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
     if (m) {
       const [, id, kind, n] = m, room = await store.room(id);
       if (!room) return send(res, 404, { error: 'This museum was not found.' });
       if (!kind) {
-        const { key, ...pub } = room;
-        return send(res, 200, { ...pub, photos: room.captions.map((c, i) => ({ url: `/api/rooms/${id}/photo/${i}`, caption: c })) });
+        if (req.method === 'POST') {
+          if (url.searchParams.get('key') !== room.key) return send(res, 403, { error: 'Only your own link can edit this museum.' });
+          return await updateRoom(req, res, room);
+        }
+        const { key, files, next, ...pub } = room, ids = filesOf(room);
+        return send(res, 200, { ...pub, photos: room.captions.map((c, i) => ({ id: ids[i], url: `/api/rooms/${id}/photo/${ids[i]}`, caption: c })) });
       }
       if (kind === 'photo') {
         const jpg = await store.photo(id, Number(n));
