@@ -128,6 +128,16 @@ function Avatar(E) {
     if (a.pose === 'dance') { const b = a.t*5; sway = Math.sin(b)*.18; bob = Math.abs(Math.sin(b))*.09; armL = -1.4 + Math.sin(b)*.9; armR = -1.4 - Math.sin(b)*.9; outL = outR = .5; elbL = elbR = -.9; legL = Math.max(0, Math.sin(b))*-.4; legR = Math.max(0, -Math.sin(b))*-.4; kneeL = -legL*1.6; kneeR = -legR*1.6; spin = Math.sin(a.t*1.3)*.6; }
     if (a.pose === 'wave') { armR = -.2; outR = 2.5; elbR = Math.sin(a.t*12)*.45; tilt = .12; }
 
+    // ballroom hold: the lead's hand on the follower's back, hers on his shoulder, the other two hands clasped
+    let curlL = curl, curlR = curl;
+    if (a.pose === 'waltz') {
+      const k = Math.min(1, a.t*1.6), step = Math.sin(a.t*Math.PI*1.3)*.2*k;
+      const [l, r] = a.lead ? [[-1.09, -.15, -.25, .41], [.13, .94, -2.22, .48]] : [[.22, 1.11, -2.09, .56], [-.72, .05, -1.91, .44]];
+      [armL, outL, elbL, curlL] = l.map(v => v*k); [armR, outR, elbR, curlR] = r.map(v => v*k);
+      legL = -step; legR = step; kneeL = Math.max(0, legL)*1.3; kneeR = Math.max(0, legR)*1.3;
+      bob = Math.abs(step)*.16; tilt = a.lead ? .04 : .12; lean = 0; sway = 0;
+    }
+
     const size = f ? .965 : 1.01;
     const root = M.chain(M.T(a.x, y + bob, a.z), M.RY(a.a + spin), M.RZ(sway*.5), M.S(size, size, size));
     for (const [sx, swing, knee] of [[-1, legL, kneeL], [1, legR, kneeR]]) {
@@ -168,12 +178,12 @@ function Avatar(E) {
       const arm = M.chain(body, M.T(sx*B.shoulder, .47, 0), M.RZ(sx*out), M.RX(swing));
       if (f) P(E.ball, at(arm, 0, -.015, 0, .062, .07, .062), top);
       P(B.upper, arm, f ? skin : top);
-      const fore = M.chain(arm, M.T(0, -.29, 0), a.pose === 'wave' && sx > 0 ? M.RZ(elb) : M.chain(M.RZ(-sx*curl), M.RX(elb)));
+      const fore = M.chain(arm, M.T(0, -.29, 0), a.pose === 'wave' && sx > 0 ? M.RZ(elb) : M.chain(M.RZ(-sx*(sx < 0 ? curlL : curlR)), M.RX(elb)));
       P(E.ball, at(fore, 0, 0, 0, f ? .028 : .04), f ? skin : top);
       P(B.fore, fore, f ? skin : top);
       if (!f) P(E.tube(1, 1), at(fore, 0, -.22, 0, .032, .035, .03), '#f4f1ea');
       // hand: palm, four jointed fingers and a thumb
-      const holding = a.hold*sx > 0, waving = a.pose === 'wave' && sx > 0, around = a.pose === 'hug' || a.pose === 'kiss';
+      const holding = a.hold*sx > 0, waving = a.pose === 'wave' && sx > 0, around = a.pose === 'hug' || a.pose === 'kiss' || a.pose === 'waltz';
       const turn = waving ? 0 : holding ? sx*1.15 : -sx*(around ? 1.5 : .6);
       const bend = waving ? .04 : holding ? .95 : around ? .28 : .22;
       const side = holding ? -sx : sx, k = f ? 1.04 : 1.22, fine = { line: .003 };

@@ -59,13 +59,18 @@
     <div id="status"></div>
     <button id="skip" hidden data-t="skip"></button>
     <div id="say" hidden><p></p><button id="next"></button></div>
+    <div id="her">
+      <button class="act" data-her="kiss">💋<small data-t="kiss"></small></button><button class="act" data-her="hug">🤗<small data-t="hug"></small></button><button class="act" data-her="dance">🎉<small data-t="dance"></small></button><button class="act" data-her="waltz">💃<small data-t="waltz"></small></button><button id="say-open">💬<small data-t="sayBtn"></small></button>
+      <div id="phrases" hidden><button data-say="thanks" data-t="p_thanks"></button><button data-say="love" data-t="p_love"></button><button data-say="appreciate" data-t="p_appreciate"></button><button data-say="surprised" data-t="p_surprised"></button></div>
+    </div>
     <nav>
-      <button data-act="tour" data-t="tour"></button><button data-act="hug" data-t="hug"></button><button data-act="kiss" data-t="kiss"></button><button data-act="dance" data-t="dance"></button><button data-act="sit" data-t="sit"></button><button data-act="wave" data-t="wave"></button><button data-act="heart">♥</button>
+      <button data-act="tour" data-t="tour"></button><button data-act="hug" data-t="hug"></button><button data-act="kiss" data-t="kiss"></button><button data-act="dance" data-t="dance"></button><button data-act="waltz" data-t="waltz"></button><button data-act="sit" data-t="sit"></button><button data-act="wave" data-t="wave"></button><button data-act="heart">♥</button>
     </nav>
   </div>
   <div id="fade"></div>
   <div id="end" hidden><h2></h2><p></p><button id="again" data-t="again"></button><button id="stay" class="ghost" data-t="stay"></button></div>
-  <div id="load"><h1></h1><p class="from"></p><div class="bar"><i></i></div><p class="pct"></p><button id="enter" hidden data-t="enter"></button><button id="edit" class="ghost" hidden data-t="edit"></button></div>
+  <div id="load"><h1></h1><p class="from"></p><div class="bar"><i></i></div><p class="pct"></p><p class="note"></p><button id="enter" hidden data-t="enter"></button><button id="edit" class="ghost" hidden data-t="edit"></button><button id="visits" class="ghost" hidden data-t="visits"></button></div>
+  <div id="log" hidden><h2 data-t="visits"></h2><div></div><button data-t="closeBtn"></button></div>
   <div id="zoom" hidden><img alt=""><p></p></div>
 </div>
 <script src="/config.js"></script>

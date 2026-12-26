@@ -117,6 +117,81 @@ const Museum = (() => {
     return own ? own.replace(/\{(\w+)\}/g, (m, k) => vars[k] === undefined ? m : vars[k]) : t(name, vars);
   };
 
+  // ---------- what the partner does, shown to the host (the partner is told) ----------
+  let visit = '', inter = null;
+  const api = () => `${window.API || ''}/api/rooms/${room.id}`;
+  function log(e, v) {
+    if (!live || key || !visit) return;
+    fetch(api() + '/log', { method: 'POST', keepalive: true, body: JSON.stringify({ visit, e, v: v === undefined ? '' : String(v) }) }).catch(() => {});
+  }
+  async function showVisits() {
+    const box = $('#log'), list = $('#log div');
+    const add = (parent, tag, text) => { const el = document.createElement(tag); el.textContent = text; parent.appendChild(el); return el; };
+    box.hidden = false; list.textContent = '…';
+    let visits;
+    try { const r = await fetch(api() + '/log?key=' + encodeURIComponent(key)); if (!r.ok) throw 0; ({ visits } = await r.json()); }
+    catch { list.textContent = t('offline'); return; }
+    list.textContent = visits.length ? '' : t('noVisits');
+    for (const v of visits) {
+      const secs = Math.round((v.events[v.events.length - 1].t - v.at)/1000), d = add(list, 'details', '');
+      add(d, 'summary', `${new Date(v.at).toLocaleString(LANG)} · ${Math.floor(secs/60)}:${String(secs % 60).padStart(2, '0')}`);
+      for (const ev of v.events) {
+        const what = ev.e === 'act' ? t(ev.v === 'heart' ? 'ev_heart' : ev.v) : ev.e === 'say' ? `“${t('p_' + ev.v)}”` : ev.v;
+        add(d, 'p', `${new Date(ev.t).toLocaleTimeString(LANG)}  ${t('ev_' + ev.e)}${what ? ' ' + what : ''}`);
+      }
+    }
+    const first = list.querySelector('details'); if (first) first.open = true;
+  }
+
+  // ---------- a moment together in the middle of the story: the story waits, then carries on ----------
+  const lead = () => actors.host.info.gender === 'female' && actors.partner.info.gender !== 'female' ? actors.partner : actors.host;
+  // place the two face to face around a point, across the given direction
+  function facing(cx, cz, ang, gap) {
+    const l = lead(), f = l === actors.host ? actors.partner : actors.host, ux = Math.sin(ang), uz = Math.cos(ang);
+    l.lead = true; f.lead = false;
+    Object.assign(l, { x: cx - ux*gap, z: cz - uz*gap, a: ang }); Object.assign(f, { x: cx + ux*gap, z: cz + uz*gap, a: ang + Math.PI });
+  }
+  function interlude(act) {
+    if (!story || inter || $('#fade').classList.contains('on')) return;
+    const both = [actors.host, actors.partner], cx = (both[0].x + both[1].x)/2, cz = (both[0].z + both[1].z)/2;
+    let bx = view.eye[0] - cx, bz = view.eye[2] - cz; const n = Math.hypot(bx, bz) || 1; bx /= n; bz /= n;
+    const saved = both.map(a => ({ x: a.x, z: a.z, a: a.a, hold: a.hold, speed: a.speed, pose: a.pose, t: a.t, path: a.path, then: a.then }));
+    // stand side by side as the camera sees them, so both faces show
+    inter = { act, cx, cz, ang: Math.atan2(bz, -bx), t: 0, dur: { waltz: 16, dance: 8, kiss: 4 }[act] || 3.4, saved, shot, viewing };
+    const d = act === 'waltz' ? 3.9 : act === 'dance' ? 3.8 : 2.8;
+    const ex = scene === 'museum' ? Math.max(-W + .4, Math.min(W - .4, cx + bx*d)) : cx + bx*d;
+    const ez = scene === 'museum' ? Math.max(-D + .4, Math.min(D - .4, cz + bz*d)) : cz + bz*d;
+    shot = () => ({ eye: [ex, 1.9, ez], at: [cx, 1.15, cz] });
+    for (const a of both) Object.assign(a, { pose: act, t: 0, hold: 0, speed: 0, path: [], then: null });
+    facing(cx, cz, inter.ang, act === 'dance' ? .75 : .212);
+    $('#hud').classList.add('moment'); $('#tags').classList.remove('hide');
+    if (act === 'waltz') Sound.waltz(true);
+    if (act === 'hug' || act === 'kiss') { hearts(actors.host); Sound.chime(); }
+  }
+  function updateInterlude(dt) {
+    inter.t += dt;
+    for (const a of [actors.host, actors.partner]) a.t += dt;
+    if (inter.act === 'waltz') facing(inter.cx, inter.cz, inter.ang + Math.max(0, inter.t - 1)*.7, .212);
+    if (inter.t >= inter.dur) endInterlude();
+  }
+  function endInterlude() {
+    if (!inter) return;
+    [actors.host, actors.partner].forEach((a, i) => Object.assign(a, inter.saved[i]));
+    shot = inter.shot; if (inter.viewing) $('#tags').classList.add('hide');
+    $('#hud').classList.remove('moment'); Sound.waltz(false); inter = null;
+  }
+  // her buttons
+  function her(act) {
+    log('act', act);
+    if (story) { endInterlude(); interlude(act); } else startPair(act);
+    post({ type: 'act', act });
+  }
+  function tell(what) {
+    $('#phrases').hidden = true; log('say', what);
+    speak(me, t('p_' + what), 4.5); if (what !== 'surprised') hearts(me);
+    post({ type: 'say', say: what });
+  }
+
   async function open(data, opts = {}) {
     close();
     LANG = opts.lang || data.lang || 'en'; GENDER = data.host.gender; translate();
@@ -132,6 +207,10 @@ const Museum = (() => {
     E = E || Engine($('#c'));
     avatar = avatar || Avatar(E);
     G = G || Garden(E);
+    visit = Math.random().toString(36).slice(2, 12); inter = null;
+    $('#her').hidden = !!key; $('#phrases').hidden = true; $('#log').hidden = true;
+    $('#load .note').textContent = live && !key ? t('tracked', { host: room.host.name }) : '';
+    $('#visits').hidden = !(live && key); $('#visits').onclick = showVisits; $('#log button').onclick = () => $('#log').hidden = true;
     signTex = plaque(room.title, `${room.host.name} ♥ ${room.partner.name}`);
     hall = paintHall();
     glowTex = radial('rgba(255,250,235,.75)', 'rgba(255,250,235,0)', 20);
@@ -156,11 +235,13 @@ const Museum = (() => {
     $('.pct').textContent = t('loaded');
     Sound.label();
     $('#enter').hidden = false; $('#enter').onclick = enter;
+    log('open');
     last = performance.now(); raf = requestAnimationFrame(frame);
   }
 
   function enter() {
     $('#load').hidden = true; $('#hud').hidden = false;
+    log('enter');
     Sound.start();
     if (live) connect();
     status();
@@ -230,7 +311,7 @@ const Museum = (() => {
   };
 
   async function playStory() {
-    const id = {}; story = id; waits = []; ride = null; unlook(); goal = null; tour = null; pair = null; cancelPair();
+    endInterlude(); const id = {}; story = id; waits = []; ride = null; unlook(); goal = null; tour = null; pair = null; cancelPair();
     $('#hud').classList.add('story'); $('#skip').hidden = false; $('#end').hidden = true; $('#say').hidden = true;
     $('#fade').classList.remove('on');
     const h = host(), g = guest(), H = room.host.name, P = room.partner.name;
@@ -288,7 +369,7 @@ const Museum = (() => {
     await line(words('welcome', { title: room.title, guest: P }), 8, t('startTour'));
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i], spot = viewSpot(f, 0);
-      look(f);
+      look(f); log('stop', i + 1);
       await escort(spot.x, spot.z, f.a + Math.PI);
       await line(f.caption || t('memory', { i: i + 1, n: frames.length }), 6, i + 1 < frames.length ? t('next') : t('oneMore'));
     }
@@ -321,12 +402,12 @@ const Museum = (() => {
     await sleep(8);
     $('#end h2').textContent = t('end');
     $('#end p').textContent = `${H} ♥ ${P}`;
-    $('#end').hidden = false;
+    $('#end').hidden = false; log('end');
   }
 
   // leave the story and walk around freely in the museum
   function freeRoam() {
-    story = null; waits = []; ride = null; unlook(); shot = null; scene = 'museum'; G.unwrite();
+    endInterlude(); story = null; waits = []; ride = null; unlook(); shot = null; scene = 'museum'; G.unwrite();
     $('#hud').classList.remove('story'); $('#skip').hidden = true; $('#end').hidden = true; $('#say').hidden = true; $('#fade').classList.remove('on');
     $('#tags').querySelectorAll('.bubble').forEach(b => b.remove()); host().bubble = guest().bubble = null;
     place(host(), -.7, 4, Math.PI); place(guest(), .7, 4, Math.PI);
@@ -334,7 +415,7 @@ const Museum = (() => {
   }
 
   function close() {
-    story = null; waits = []; ride = null; shot = null; viewing = false; $('#tags').classList.remove('hide');
+    endInterlude(); visit = ''; Sound.waltz(false); story = null; waits = []; ride = null; shot = null; viewing = false; $('#tags').classList.remove('hide');
     if (raf) cancelAnimationFrame(raf); raf = null;
     if (es) es.close(); es = null;
     $('#museum').hidden = true; $('#say').hidden = true; Sound.stop();
@@ -348,13 +429,15 @@ const Museum = (() => {
     es.onmessage = e => {
       const m = JSON.parse(e.data);
       if (m.who !== other.who) return;
+      if (m.type === 'say') { speak(other, t('p_' + m.say), 5); hearts(other); return; }
+      if (story && m.type === 'act' && ['hug', 'kiss', 'dance', 'waltz'].includes(m.act)) { other.online = true; interlude(m.act); return status(); }
       if (story && m.type !== 'leave') { other.online = true; if (m.type === 'pos') other.net = m; return status(); }
       if (m.type === 'leave') { other.online = false; other.net = null; }
       else {
         if (!other.online) { other.online = true; other.path = []; tour = null; sentPos = ''; }
         if (other.net === undefined) other.net = null;
         if (m.type === 'pos') other.net = m;
-        if (m.type === 'act') { speak(other, { hug: t('sayHug'), dance: t('sayDance'), sit: t('saySit'), wave: t('sayWave'), heart: '♥', kiss: '♥' }[m.act], 2); startPair(m.act); }
+        if (m.type === 'act') { speak(other, { hug: t('sayHug'), dance: t('sayDance'), waltz: t('sayDance'), sit: t('saySit'), wave: t('sayWave'), heart: '♥', kiss: '♥' }[m.act], 2); startPair(m.act); }
       }
       status();
     };
@@ -388,7 +471,7 @@ const Museum = (() => {
       const cz = Math.max(-8, Math.min(8, mz));
       // stay in the middle aisle when level with the benches, so nobody dances through one
       const lim = cz > -1.8 && cz < 2.8 ? 1.1 : 5, cx = Math.max(-lim, Math.min(lim, mx));
-            const gap = act === 'hug' ? .21 : act === 'kiss' ? .215 : .75;
+            const gap = act === 'hug' ? .21 : act === 'kiss' || act === 'waltz' ? .212 : .75;
       // stand left and right as seen by the camera, so both faces show
       const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw), s = (me.x - cx)*rx + (me.z - cz)*rz > 0 ? 1 : -1;
       const at = k => ({ x: cx + rx*gap*k, z: cz + rz*gap*k, a: Math.atan2(-rx*k, -rz*k) });
@@ -406,13 +489,23 @@ const Museum = (() => {
         pair.going = false; pair.t = 0;
         for (const a of movers) { const s = pair.spots[a.who]; Object.assign(a, { x: s.x, z: s.z, a: s.a, pose: pair.act, t: 0, path: [] }); }
         if (other.online) other.pose = pair.act;
+        if (pair.act === 'waltz') {
+          const [h, g] = [actors.host, actors.partner], l = lead(), f = l === h ? g : h;
+          pair.cx = (pair.spots.host.x + pair.spots.partner.x)/2; pair.cz = (pair.spots.host.z + pair.spots.partner.z)/2;
+          pair.ang = Math.atan2(pair.spots[f.who].x - pair.spots[l.who].x, pair.spots[f.who].z - pair.spots[l.who].z);
+          for (const a of [h, g]) Object.assign(a, { pose: 'waltz', t: 0, path: [] });
+          facing(pair.cx, pair.cz, pair.ang, .212); Sound.waltz(true);
+        }
         if (pair.act === 'hug' || pair.act === 'kiss') { hearts(me); Sound.chime(); }
       }
-    } else if (pair.t > (pair.act === 'hug' ? 3.2 : pair.act === 'kiss' ? 4 : pair.act === 'dance' ? 10 : 1e9)) {
-      const done = pair.done; stand(me); stand(other); pair = null; if (done) done();
+    } else if (pair.act === 'waltz' && pair.t <= 16) {
+      facing(pair.cx, pair.cz, pair.ang + Math.max(0, pair.t - 1)*.7, .212);
+      if (together()) other.t += dt;
+    } else if (pair.t > (pair.act === 'waltz' ? 16 : pair.act === 'hug' ? 3.2 : pair.act === 'kiss' ? 4 : pair.act === 'dance' ? 10 : 1e9)) {
+      const done = pair.done; stand(me); stand(other); pair = null; Sound.waltz(false); if (done) done();
     }
   }
-  function cancelPair() { if (pair) { pair = null; stand(me); stand(other); } }
+  function cancelPair() { if (pair) { pair = null; stand(me); stand(other); Sound.waltz(false); } }
 
   function hearts(a) {
     for (let i = 0; i < 7; i++) setTimeout(() => {
@@ -438,7 +531,7 @@ const Museum = (() => {
       return startPair('hug', () => { speak(other.online ? me : actors.host, words('love', { guest: room.partner.name }), 6); showSay(t('done'), t('dance'), () => startPair('dance')); });
     }
     const f = frames[tour.i], spot = viewSpot(f, 0);
-    goal = null; look(f);
+    goal = null; look(f); log('stop', tour.i + 1);
     if (other.online) { const v = viewSpot(f, me.who === 'host' ? -.45 : .45); walkTo(me, v.x, v.z, () => { me.a = f.a + Math.PI; }); }
     else escort(spot.x, spot.z, f.a + Math.PI);
     showSay(f.caption || t('memory', { i: tour.i + 1, n: frames.length }), tour.i + 1 < frames.length ? t('next') : t('finish'), nextStop);
@@ -450,7 +543,7 @@ const Museum = (() => {
   }
   // two bodies never pass through each other
   function separate() {
-    const h = actors.host, g = actors.partner, close = h.pose === 'hug' || h.pose === 'kiss' || (pair && (pair.act === 'hug' || pair.act === 'kiss'));
+    const h = actors.host, g = actors.partner, tight = p => p === 'hug' || p === 'kiss' || p === 'waltz', close = tight(h.pose) || (pair && tight(pair.act));
     const min = close ? .4 : .6;
     let dx = g.x - h.x, dz = g.z - h.z, d = Math.hypot(dx, dz);
     if (d >= min) return;
@@ -479,7 +572,7 @@ const Museum = (() => {
       a.stuck = d > (a.lastD || 1e9) - .2*dt ? (a.stuck || 0) + dt : 0; a.lastD = d;
       if (a.stuck > 1) { a.path = []; a.stuck = 0; a.lastD = null; if (a.then) { const fn = a.then; a.then = null; a.x = t.x; a.z = t.z; fn(); } }
     } else a.lastD = null;
-    if (a !== me && a.online && a.net && !story) {
+    if (a !== me && a.online && a.net && !story && !(pair && pair.act === 'waltz')) {
       const d = dist(a, a.net);
       if (d > .05) { const k = Math.min(1, dt*8); vx = (a.net.x - a.x)*k/(2.4*dt); vz = (a.net.z - a.z)*k/(2.4*dt); if (!['idle'].includes(a.pose)) stand(a); }
       else if (a.pose === 'idle') a.a = turn(a.a, a.net.a, dt*8);
@@ -674,7 +767,7 @@ const Museum = (() => {
     const up = e => {
       if (!pts.delete(e.pointerId) || moved > 8 || e.type === 'pointercancel' || !$('#load').hidden || story) return;
       const hit = pick(e.clientX, e.clientY); if (!hit) return;
-      if (hit.frame) { $('#zoom img').src = hit.frame.url; $('#zoom p').textContent = hit.frame.caption; $('#zoom').hidden = false; }
+      if (hit.frame) { log('zoom', frames.indexOf(hit.frame) + 1); $('#zoom img').src = hit.frame.url; $('#zoom p').textContent = hit.frame.caption; $('#zoom').hidden = false; }
       else { cancelPair(); endTour(); me.hold = 0; walkTo(me, hit.floor.x, hit.floor.z); goal = hit.floor; }
     };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
@@ -690,15 +783,28 @@ const Museum = (() => {
       if (act === 'tour') return startTour();
       post({ type: 'act', act }); startPair(act);
     });
+    document.querySelectorAll('#her [data-her]').forEach(b => b.onclick = () => her(b.dataset.her));
+    document.querySelectorAll('#phrases [data-say]').forEach(b => b.onclick = () => tell(b.dataset.say));
+    $('#say-open').onclick = () => $('#phrases').hidden = !$('#phrases').hidden;
+    // every button she presses goes in the visit history
+    $('#museum').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.act) log('act', b.dataset.act);
+      else if (['next', 'skip', 'again', 'stay', 'sound', 'back'].includes(b.id)) log(b.id);
+    }, true);
+    document.addEventListener('visibilitychange', () => { if (!$('#museum').hidden) log(document.hidden ? 'leave' : 'return'); });
   }
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, Math.max(.001, (now - last)/1000)); last = now;
-    clock += dt;
-    for (const w of waits.slice()) if (waits.includes(w) && w.id === story && w.test(dt)) { waits.splice(waits.indexOf(w), 1); w.ok(); }
-    if (ride) ride(dt);
-    updatePair(dt); step(me, dt); step(other, dt); if (!ride) separate(); sync(now);
+    if (!inter) clock += dt;
+    if (inter) updateInterlude(dt);
+    else {
+      for (const w of waits.slice()) if (waits.includes(w) && w.id === story && w.test(dt)) { waits.splice(waits.indexOf(w), 1); w.ok(); }
+      if (ride) ride(dt);
+      updatePair(dt); step(me, dt); step(other, dt); if (!ride) separate(); sync(now);
+    }
     orbit *= pts_down ? 1 : .985;
     if (shot) cinematic(dt); else { glide = null; camera(dt); }
     if (scene === 'garden') {
@@ -722,17 +828,24 @@ const Museum = (() => {
 
   // soft generated music, no audio files
   const Sound = (() => {
-    let ac, timer, on = false, n = 0;
+    let ac, timer, on = false, n = 0, three = false;
     const notes = [[261.6, 329.6, 392, 493.9], [220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 392]];
     function tone(f, when, len, vol) {
       const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
       g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(vol, when + .03); g.gain.exponentialRampToValueAtTime(.001, when + len);
       o.connect(g).connect(ac.destination); o.start(when); o.stop(when + len);
     }
+    // a gentle three-beat tune for the couple dance
+    const beat = () => {
+      const chord = notes[(n / 6 | 0) % 4], i = n % 3;
+      if (!i) tone(chord[0]/2, ac.currentTime, 1.4, .09); else { tone(chord[1], ac.currentTime, .45, .03); tone(chord[2], ac.currentTime, .45, .03); }
+      tone(chord[[3, 2, 1, 2, 3, 1][n % 6]] * 2, ac.currentTime, .9, .04); n++;
+    };
     const tick = () => { const chord = notes[(n >> 3) % 4]; tone(chord[[0,1,2,3,2,1,2,1][n % 8]] * 2, ac.currentTime, 1.6, .045); if (n % 8 === 0) tone(chord[0]/2, ac.currentTime, 4, .06); n++; };
     const api = {
       start() { if (on) return; try { ac = ac || new AudioContext(); ac.resume(); } catch { return; } on = true; timer = setInterval(tick, 480); api.label(); },
-      stop() { on = false; clearInterval(timer); api.label(); },
+      stop() { on = false; three = false; clearInterval(timer); api.label(); },
+      waltz(yes) { if (!on || three === yes) return; three = yes; n = 0; clearInterval(timer); timer = setInterval(yes ? beat : tick, yes ? 385 : 480); },
       label() { $('#sound').textContent = t(on ? 'musicOn' : 'musicOff'); },
       toggle() { on ? api.stop() : api.start(); },
       chime() { if (on) [523, 659, 784, 1047].forEach((f, i) => tone(f, ac.currentTime + i*.12, 1.4, .06)); }

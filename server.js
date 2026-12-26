@@ -29,6 +29,8 @@ function readBody(req, limit) {
 const filesOf = room => room.files || room.captions.map((c, i) => i);
 const LINES = { leg1: 140, leg2: 140, leg3: 140, welcome: 140, after: 80, love: 80, forYou: 16 };
 
+const EVENTS = ['open', 'enter', 'stop', 'zoom', 'act', 'say', 'next', 'skip', 'again', 'stay', 'sound', 'back', 'end', 'leave', 'return'];
+
 // check what the browser sent; `old` is the room being edited
 function parse(b, old) {
   const have = old ? filesOf(old) : [];
@@ -98,7 +100,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/rooms' && req.method === 'POST') return await createRoom(req, res);
 
-    const m = /^\/api\/rooms\/([\w-]{8}|[\w-]{12})(?:\/(photo|live)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
+    const m = /^\/api\/rooms\/([\w-]{8}|[\w-]{12})(?:\/(photo|live|log)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
     if (m) {
       const [, id, kind, n] = m, room = await store.room(id);
       if (!room) return send(res, 404, { error: 'This museum was not found.' });
@@ -115,6 +117,18 @@ const server = http.createServer(async (req, res) => {
         if (!jpg) return send(res, 404, { error: 'No photo' });
         res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' });
         return res.end(jpg);
+      }
+      // what the partner did; only the host's key can read it
+      if (kind === 'log') {
+        const mine = url.searchParams.get('key') === room.key;
+        if (req.method === 'GET') return mine ? send(res, 200, { visits: await store.visits(id) }) : send(res, 403, { error: 'Only your own link can see visits.' });
+        const b = await readBody(req, 300), ip = 'log ' + String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
+        const now = Date.now(), recent = (hits.get(ip) || []).filter(t => now - t < 3600e3);
+        if (!mine && recent.length < 1500 && EVENTS.includes(b.e) && /^[a-z0-9]{4,16}$/.test(b.visit)) {
+          recent.push(now); hits.set(ip, recent);
+          await store.log(id, b.visit, { t: now, e: b.e, v: clean(b.v, 12).replace(/[^\w]/g, '') });
+        }
+        res.writeHead(204); return res.end();
       }
       // live presence: the host proves who they are with the private key
       const who = url.searchParams.get('key') === room.key ? 'host' : 'partner';
@@ -137,7 +151,8 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST') {
         const b = await readBody(req, 600);
         const num = v => Number.isFinite(v) ? Math.max(-20, Math.min(20, v)) : 0;
-        if (b.type === 'act' && ['hug', 'kiss', 'dance', 'sit', 'wave', 'heart'].includes(b.act)) broadcast(id, who, { type: 'act', who, act: b.act });
+        if (b.type === 'act' && ['hug', 'kiss', 'dance', 'waltz', 'sit', 'wave', 'heart'].includes(b.act)) broadcast(id, who, { type: 'act', who, act: b.act });
+        else if (b.type === 'say' && ['thanks', 'love', 'appreciate', 'surprised'].includes(b.say)) broadcast(id, who, { type: 'say', who, say: b.say });
         else if (b.type === 'pos') broadcast(id, who, { type: 'pos', who, x: num(b.x), z: num(b.z), a: num(b.a) });
         res.writeHead(204); return res.end();
       }

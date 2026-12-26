@@ -6,7 +6,7 @@ async function mongoStore(url) {
   const client = new MongoClient(url);
   await client.connect();
   const db = client.db(process.env.MONGO_DB || 'our_museum');
-  const rooms = db.collection('rooms'), photos = db.collection('photos');
+  const rooms = db.collection('rooms'), photos = db.collection('photos'), visits = db.collection('visits');
   return {
     name: 'MongoDB',
     // photos first, so a room never appears without its pictures
@@ -19,6 +19,13 @@ async function mongoStore(url) {
       if (added.length) await photos.insertMany(added.map(([n, data]) => ({ _id: `${room.id}:${n}`, data })));
       await rooms.replaceOne({ _id: room.id }, { _id: room.id, ...room });
       if (removed.length) await photos.deleteMany({ _id: { $in: removed.map(n => `${room.id}:${n}`) } });
+    },
+    async log(id, visit, ev) {
+      await visits.updateOne({ _id: `${id}:${visit}` }, { $setOnInsert: { room: id, at: ev.t }, $push: { events: { $each: [ev], $slice: -400 } } }, { upsert: true });
+    },
+    async visits(id) {
+      const docs = await visits.find({ room: id }).sort({ at: -1 }).limit(60).toArray();
+      return docs.map(d => ({ at: d.at, events: d.events }));
     },
     async room(id) {
       const doc = await rooms.findOne({ _id: id });
@@ -47,6 +54,16 @@ function fileStore(dir) {
     async update(room, added, removed) {
       write(room, added);
       for (const n of removed) try { fs.unlinkSync(path.join(dir, room.id, n + '.jpg')); } catch {}
+    },
+    async log(id, visit, ev) { fs.appendFileSync(path.join(dir, id, 'visits.jsonl'), JSON.stringify({ visit, ...ev }) + '\n'); },
+    async visits(id) {
+      const all = new Map();
+      for (const line of String(read(path.join(dir, id, 'visits.jsonl')) || '').split('\n').filter(Boolean)) {
+        const { visit, ...ev } = JSON.parse(line);
+        if (!all.has(visit)) all.set(visit, { at: ev.t, events: [] });
+        all.get(visit).events.push(ev);
+      }
+      return [...all.values()].reverse().slice(0, 60);
     },
     async room(id) { const b = read(path.join(dir, id, 'room.json')); return b && JSON.parse(b); },
     async photo(id, i) { return read(path.join(dir, id, i + '.jpg')); }
