@@ -94,10 +94,11 @@
         .catch(() => { throw new Error(t('offline')); });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(t(res.status === 429 ? 'tooMany' : 'uploadFail'));
+      try { localStorage.setItem('lang', ui); } catch {}
       if (editing) { form.hidden = true; $('#saved').hidden = false; }
       else {
-        $('#plink').value = `${location.origin}/m/${out.id}`;
-        $('#hlink').value = `${location.origin}/m/${out.id}#me=${out.key}&lang=${ui}`;
+        $('#plink').value = `${location.origin}/${out.id}`;
+        $('#hlink').value = `${location.origin}/${out.id}#${out.key}`;
         form.hidden = true; $('#done').hidden = false;
       }
       scrollTo(0, 0);
@@ -127,16 +128,19 @@
   setUI(ui);
   form.elements.lang.value = ui; examples();
   form.elements.lang.onchange = examples;
-  const m = /^\/m\/([\w-]{12})$/.exec(location.pathname);
+  const m = /^\/(?:m\/([\w-]{12})|([\w-]{8}))$/.exec(location.pathname);
   if (m && !window.DEMO) {
     $('#create').hidden = true;
     const hash = new URLSearchParams(location.hash.slice(1));
-    fetch(API + '/api/rooms/' + m[1]).then(async r => {
+    fetch(API + '/api/rooms/' + (m[1] || m[2])).then(async r => {
       if (!r.ok) throw new Error(t('notFound'));
-      const room = await r.json(), key = hash.get('me');
+      // your own link ends in #<key>; older ones in #me=<key>&lang=xx
+      const room = await r.json(), key = hash.get('me') || (/^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : null);
+      let own = hash.get('lang');
+      try { own = own || localStorage.getItem('lang'); } catch {}
       for (const p of room.photos) p.url = API + p.url;
       // the host may keep their own language; the partner gets the one the host chose
-      const lang = (key && STRINGS[hash.get('lang')] && hash.get('lang')) || room.lang;
+      const lang = (key && STRINGS[own] && own) || room.lang;
       await Museum.open(room, { key, lang, onEdit: key ? () => edit(room, key, lang) : null });
     }).catch(x => { Museum.close(); show(); form.hidden = false; fail(x); });
   }

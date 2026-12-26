@@ -63,7 +63,8 @@ async function createRoom(req, res) {
   if (recent.length >= 20) return send(res, 429, { error: 'Too many rooms from this network. Try again in an hour.' });
   const { error, fields, added } = parse(await readBody(req, MAX_BODY));
   if (error) return send(res, 400, { error });
-  const id = crypto.randomBytes(9).toString('base64url'), key = crypto.randomBytes(9).toString('base64url');
+  // 8 random characters each: short to send, still far too many to guess
+  const id = crypto.randomBytes(6).toString('base64url'), key = crypto.randomBytes(6).toString('base64url');
   try { await store.save({ id, key, created: now, ...fields }, added); }
   catch (e) { console.error('save failed:', e.message); return send(res, 500, { error: 'Could not save. Try again.' }); }
   recent.push(now); hits.set(ip, recent);
@@ -97,7 +98,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/rooms' && req.method === 'POST') return await createRoom(req, res);
 
-    const m = /^\/api\/rooms\/([\w-]{12})(?:\/(photo|live)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
+    const m = /^\/api\/rooms\/([\w-]{8}|[\w-]{12})(?:\/(photo|live)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
     if (m) {
       const [, id, kind, n] = m, room = await store.room(id);
       if (!room) return send(res, 404, { error: 'This museum was not found.' });
@@ -142,7 +143,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    let file = url.pathname === '/' || url.pathname.startsWith('/m/') ? '/index.html' : url.pathname;
+    let file = url.pathname === '/' || url.pathname.startsWith('/m/') || /^\/[\w-]{8}$/.test(url.pathname) ? '/index.html' : url.pathname;
     const full = path.join(PUB, path.normalize(file));
     if (req.method === 'GET' && full.startsWith(PUB + path.sep) && fs.existsSync(full) && fs.statSync(full).isFile()) {
       res.writeHead(200, { 'content-type': TYPES[path.extname(full)] || 'application/octet-stream', 'cache-control': 'no-cache' });
