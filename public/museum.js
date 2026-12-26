@@ -143,6 +143,35 @@ const Museum = (() => {
     const first = list.querySelector('details'); if (first) first.open = true;
   }
 
+  // ---------- her chocolate basket ----------
+  const svg = body => `<svg viewBox="0 0 120 90" aria-hidden="true">${body}</svg>`;
+  const bar = (x, y, w, h, fill, r = 5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
+  const dot = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+  const CHOCOLATES = [
+    ['kitkat', 'KitKat', svg([0, 1, 2, 3].map(i => bar(14 + i*24, 10, 20, 70, '#7a4526') + bar(18 + i*24, 16, 12, 58, '#93562f')).join('') + bar(10, 40, 100, 4, '#5a301a', 2))],
+    ['kinder', 'Kinder Chocolate', svg([0, 1, 2].map(i => bar(12 + i*34, 8, 28, 74, '#6e3b20') + bar(17 + i*34, 14, 18, 62, '#8a4c29') + [0, 1, 2].map(j => bar(19 + i*34, 18 + j*20, 14, 14, '#a1613a', 3)).join('')).join('') + bar(80, 70, 28, 12, '#fdf3dc', 4))],
+    ['bueno', 'Kinder Bueno', svg([0, 1].map(i => [0, 1, 2, 3].map(j => dot(21 + j*26, 28 + i*34, 15, '#7a4526')).join('') + bar(12, 17 + i*34, 96, 22, '#7a4526', 10) + `<path d="M14 ${24 + i*34} q12 12 26 0 t26 0 t26 0 t16 0" stroke="#e8c9a0" stroke-width="3" fill="none"/>`).join(''))],
+    ['joy', 'Kinder Joy', svg('<ellipse cx="38" cy="46" rx="26" ry="36" fill="#f28c28"/><ellipse cx="38" cy="46" rx="19" ry="28" fill="#fdf3dc"/>' + dot(38, 36, 9, '#8a4c29') + dot(38, 56, 9, '#b9784a') + '<ellipse cx="86" cy="46" rx="26" ry="36" fill="#fff7ee" stroke="#e2d6c4" stroke-width="2"/>' + bar(80, 24, 12, 26, '#f28c28', 6) + bar(83, 46, 6, 26, '#f28c28', 3))],
+    ['ferrero', 'Ferrero Rocher', svg([[34, 40], [84, 40], [59, 56]].map(([x, y]) => `<path d="M${x - 26} ${y + 8} L${x + 26} ${y + 8} L${x + 18} ${y + 28} L${x - 18} ${y + 28}Z" fill="#6b3b1f"/>` + dot(x, y, 24, '#d9a82f') + dot(x - 8, y - 8, 6, '#f7dc7c') + dot(x + 9, y + 3, 3, '#b3841c') + dot(x - 5, y + 10, 3, '#b3841c') + dot(x + 8, y - 11, 3, '#f7dc7c')).join(''))],
+    ['snickers', 'Snickers', svg(bar(8, 22, 104, 48, '#5a2f18', 14) + bar(16, 30, 88, 18, '#d89a3e', 4) + bar(16, 48, 88, 14, '#f3dcae', 4) + [24, 40, 57, 74, 91].map((x, i) => `<ellipse cx="${x}" cy="${38 + i % 2 * 4}" rx="7" ry="5" fill="#f0cd8c"/>`).join(''))],
+    ['dairy', 'Dairy Milk', svg(bar(14, 8, 92, 74, '#6a3418', 6) + [0, 1, 2].map(i => [0, 1].map(j => bar(19 + i*29, 14 + j*33, 24, 28, '#8b4a26', 4)).join('')).join('') + `<path d="M10 56 h100 v24 a6 6 0 0 1-6 6 H16 a6 6 0 0 1-6-6Z" fill="#5b2a86"/>` + bar(10, 62, 100, 5, '#f2d16b', 0))],
+    ['truffle', 'Heart truffles', svg([[36, 44, '#6e3b20'], [84, 44, '#f3e2c4'], [60, 62, '#d8496a']].map(([x, y, c]) => `<path d="M${x} ${y + 20} C${x - 40} ${y - 4} ${x - 16} ${y - 36} ${x} ${y - 12} C${x + 16} ${y - 36} ${x + 40} ${y - 4} ${x} ${y + 20}Z" fill="${c}"/>`).join(''))]
+  ];
+  function openBasket() {
+    const box = $('#choco'), list = $('#choco .list'), label = (id, name) => id === 'truffle' ? t('truffleName') : name;
+    $('#phrases').hidden = true; $('#choco .big').hidden = true; box.hidden = false; log('basket');
+    list.innerHTML = CHOCOLATES.map(([id, name, art]) => `<button data-choco="${id}">${art}<b>${label(id, name)}</b><small>${t('ch_' + id)}</small></button>`).join('');
+    list.onclick = e => {
+      const b = e.target.closest('[data-choco]'); if (!b) return;
+      const [id, name, art] = CHOCOLATES.find(c => c[0] === b.dataset.choco);
+      log('choco', id); Sound.chime();
+      $('#choco .big').hidden = false;
+      $('#choco .big').innerHTML = `${art}<h3>${label(id, name)}</h3><p>${t('yum', { host: room.host.name })}</p>`;
+    };
+    $('#choco .big').onclick = () => $('#choco .big').hidden = true;
+    $('#choco .close').onclick = () => box.hidden = true;
+  }
+
   // ---------- a moment together in the middle of the story: the story waits, then carries on ----------
   const lead = () => actors.host.info.gender === 'female' && actors.partner.info.gender !== 'female' ? actors.partner : actors.host;
   // place the two face to face around a point, across the given direction
@@ -162,7 +191,7 @@ const Museum = (() => {
     const ex = scene === 'museum' ? Math.max(-W + .4, Math.min(W - .4, cx + bx*d)) : cx + bx*d;
     const ez = scene === 'museum' ? Math.max(-D + .4, Math.min(D - .4, cz + bz*d)) : cz + bz*d;
     shot = () => ({ eye: [ex, 1.9, ez], at: [cx, 1.15, cz] });
-    for (const a of both) Object.assign(a, { pose: act, t: 0, hold: 0, speed: 0, path: [], then: null });
+    for (const a of both) Object.assign(a, { pose: act, t: 0, hold: 0, speed: 0, path: [], then: null, aside: [cx - bx*.95, cz - bz*.95] });
     facing(cx, cz, inter.ang, act === 'dance' ? .75 : .212);
     $('#hud').classList.add('moment'); $('#tags').classList.remove('hide');
     if (act === 'waltz') Sound.waltz(true);
@@ -208,7 +237,7 @@ const Museum = (() => {
     avatar = avatar || Avatar(E);
     G = G || Garden(E);
     visit = Math.random().toString(36).slice(2, 12); inter = null;
-    $('#her').hidden = !!key; $('#phrases').hidden = true; $('#log').hidden = true;
+    $('#her').hidden = !!key; $('#choco').hidden = true; $('#basket').onclick = openBasket; $('#phrases').hidden = true; $('#log').hidden = true;
     $('#load .note').textContent = live && !key ? t('tracked', { host: room.host.name }) : '';
     $('#visits').hidden = !(live && key); $('#visits').onclick = showVisits; $('#log button').onclick = () => $('#log').hidden = true;
     signTex = plaque(room.title, `${room.host.name} ♥ ${room.partner.name}`);
@@ -311,12 +340,13 @@ const Museum = (() => {
   };
 
   async function playStory() {
-    endInterlude(); const id = {}; story = id; waits = []; ride = null; unlook(); goal = null; tour = null; pair = null; cancelPair();
+    endInterlude(); $('#choco').hidden = true; const id = {}; story = id; waits = []; ride = null; unlook(); goal = null; tour = null; pair = null; cancelPair();
     $('#hud').classList.add('story'); $('#skip').hidden = false; $('#end').hidden = true; $('#say').hidden = true;
     $('#fade').classList.remove('on');
     const h = host(), g = guest(), H = room.host.name, P = room.partner.name;
     scene = 'garden'; skyTime = 0; gate = 0; G.unwrite(); shot = null;
     place(g, pathX(20), 20, Math.PI); place(h, pathX(13), 13, 0);
+    h.carry = true; g.carry = false;   // he brings the flowers and chocolates
 
     // 1. drift down from the sky into the garden
     const t0 = clock;
@@ -328,8 +358,31 @@ const Museum = (() => {
     await until(() => !h.path.length);
     h.speed = 0;
     speak(h, room.message || t('garden', { guest: P }), 5);
-    await sleep(1.6); h.pose = 'wave'; h.t = 0;
-    await line(t('isHere', { host: H }), 7, t('takeHand'));
+    const mx = (h.x + g.x)/2, mz = (h.z + g.z)/2;
+    const ux = (g.x - h.x)/dist(h, g), uz = (g.z - h.z)/dist(h, g), start = dist(h, g);
+    // move both towards or away from each other until they are `gap` apart
+    const meet = gap => {
+      const from = dist(h, g), T = clock;
+      return until(() => {
+        const k = Math.min(1, (clock - T)/.8), r = (from + (gap - from)*k)/2;
+        h.x = mx - ux*r; h.z = mz - uz*r; g.x = mx + ux*r; g.z = mz + uz*r;
+        return k === 1;
+      });
+    };
+    const pose = p => { for (const x of [h, g]) { x.pose = p; x.t = 0; } };
+    await sleep(1);
+    await line(t('isHere', { host: H }), 7, t('hugHim', { host: H }));
+    // a side view, so both faces and the flowers are seen
+    shot = () => ({ eye: [mx + 2.7, 1.75, mz + .7], at: [mx, 1.12, mz] });
+    pose('hug'); await meet(.424); hearts(h); Sound.chime();
+    await sleep(3.2); hearts(g);
+    await meet(.74); pose('idle');
+    await line(t('gift', { guest: P }), 7, t('accept'));
+    pose('give'); await sleep(1.4);
+    h.carry = false; g.carry = true; Sound.chime(); hearts(g);
+    await sleep(1); pose('idle');
+    await line(t('gifted'), 9, t('takeHand'));
+    await meet(start);
     // the host steps round to the guest's side, staying an arm's length away
     const from = Math.atan2(h.z - g.z, h.x - g.x), r0 = dist(h, g), T0 = clock;
     await until(dt => {
@@ -411,6 +464,7 @@ const Museum = (() => {
     $('#hud').classList.remove('story'); $('#skip').hidden = true; $('#end').hidden = true; $('#say').hidden = true; $('#fade').classList.remove('on');
     $('#tags').querySelectorAll('.bubble').forEach(b => b.remove()); host().bubble = guest().bubble = null;
     place(host(), -.7, 4, Math.PI); place(guest(), .7, 4, Math.PI);
+    host().carry = false; guest().carry = true;
     cam = { yaw: 0, pitch: .3, d: 5.2 }; sentPos = '';
   }
 
@@ -487,13 +541,13 @@ const Museum = (() => {
     if (pair.going) {
       if (movers.every(a => !a.path.length) || pair.t > 9) {
         pair.going = false; pair.t = 0;
-        for (const a of movers) { const s = pair.spots[a.who]; Object.assign(a, { x: s.x, z: s.z, a: s.a, pose: pair.act, t: 0, path: [] }); }
+        for (const a of movers) { const s = pair.spots[a.who]; Object.assign(a, { x: s.x, z: s.z, a: s.a, pose: pair.act, t: 0, path: [], aside: [s.x - Math.sin(cam.yaw)*.9, s.z - Math.cos(cam.yaw)*.9] }); }
         if (other.online) other.pose = pair.act;
         if (pair.act === 'waltz') {
           const [h, g] = [actors.host, actors.partner], l = lead(), f = l === h ? g : h;
           pair.cx = (pair.spots.host.x + pair.spots.partner.x)/2; pair.cz = (pair.spots.host.z + pair.spots.partner.z)/2;
           pair.ang = Math.atan2(pair.spots[f.who].x - pair.spots[l.who].x, pair.spots[f.who].z - pair.spots[l.who].z);
-          for (const a of [h, g]) Object.assign(a, { pose: 'waltz', t: 0, path: [] });
+          for (const a of [h, g]) Object.assign(a, { pose: 'waltz', t: 0, path: [], aside: [pair.cx - Math.sin(cam.yaw)*.95, pair.cz - Math.cos(cam.yaw)*.95] });
           facing(pair.cx, pair.cz, pair.ang, .212); Sound.waltz(true);
         }
         if (pair.act === 'hug' || pair.act === 'kiss') { hearts(me); Sound.chime(); }
@@ -798,9 +852,10 @@ const Museum = (() => {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, Math.max(.001, (now - last)/1000)); last = now;
-    if (!inter) clock += dt;
+    if (!inter && $('#choco').hidden) clock += dt;
+    $('#basket').hidden = !actors.partner.carry;
     if (inter) updateInterlude(dt);
-    else {
+    else if ($('#choco').hidden) {
       for (const w of waits.slice()) if (waits.includes(w) && w.id === story && w.test(dt)) { waits.splice(waits.indexOf(w), 1); w.ok(); }
       if (ride) ride(dt);
       updatePair(dt); step(me, dt); step(other, dt); if (!ride) separate(); sync(now);

@@ -29,7 +29,7 @@ function readBody(req, limit) {
 const filesOf = room => room.files || room.captions.map((c, i) => i);
 const LINES = { leg1: 140, leg2: 140, leg3: 140, welcome: 140, after: 80, love: 80, forYou: 16 };
 
-const EVENTS = ['open', 'enter', 'stop', 'zoom', 'act', 'say', 'next', 'skip', 'again', 'stay', 'sound', 'back', 'end', 'leave', 'return'];
+const EVENTS = ['open', 'enter', 'stop', 'zoom', 'act', 'say', 'next', 'skip', 'again', 'stay', 'sound', 'back', 'end', 'leave', 'return', 'basket', 'choco'];
 
 // check what the browser sent; `old` is the room being edited
 function parse(b, old) {

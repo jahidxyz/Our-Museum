@@ -21,6 +21,9 @@ and the gate into the museum, tours the photos, then a kiss and a night-sky endi
 ## Editing
 Open your own link and tap **Edit museum**: names, photos (add, replace, reorder, remove), captions and tour words. The partner link stays the same.
 
+## The visit
+She hugs him, receives a bouquet and a chocolate basket (tap 🧺 to look inside), and tours hand in hand. Kiss, hug, dance, classic dance and short messages work in the garden too. Your own link has **Her visits**; she is told you can see what she does.
+
 ## Links
 - Partner link: `/m/<id>`
 - Your own link: `/m/<id>#me=<key>` (walk in as the host; live together with your partner)

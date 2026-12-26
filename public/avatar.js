@@ -138,6 +138,13 @@ function Avatar(E) {
       bob = Math.abs(step)*.16; tilt = a.lead ? .04 : .12; lean = 0; sway = 0;
     }
 
+    // she carries her gifts on the arm that is not in his hand; he holds them in the matching arm before that
+    const cs = a.who === 'host' ? 1 : -1, dancing = a.pose === 'dance' || a.pose === 'waltz';
+    if ((a.carry || a.pose === 'give') && !dancing) {
+      const [sw, o, e] = a.pose === 'give' ? [-.35, .02, -1.1] : a.pose === 'hug' || a.pose === 'kiss' ? [-.45, .68, -.95] : [-.2, .22, -1.35];
+      if (cs < 0) { armL = sw; outL = o; elbL = e; curlL = 0; } else { armR = sw; outR = o; elbR = e; curlR = 0; }
+    }
+
     const size = f ? .965 : 1.01;
     const root = M.chain(M.T(a.x, y + bob, a.z), M.RY(a.a + spin), M.RZ(sway*.5), M.S(size, size, size));
     for (const [sx, swing, knee] of [[-1, legL, kneeL], [1, legR, kneeR]]) {
@@ -179,6 +186,12 @@ function Avatar(E) {
       if (f) P(E.ball, at(arm, 0, -.015, 0, .062, .07, .062), top);
       P(B.upper, arm, f ? skin : top);
       const fore = M.chain(arm, M.T(0, -.29, 0), a.pose === 'wave' && sx > 0 ? M.RZ(elb) : M.chain(M.RZ(-sx*(sx < 0 ? curlL : curlR)), M.RX(elb)));
+      if (a.carry && !dancing && sx === cs) {
+        // bouquet upright in the hand, basket hanging from the forearm, both clear of the body
+        const h = M.chain(fore, M.T(0, -.27, 0)), m = M.chain(fore, M.T(0, -.12, 0)), ox = Math.cos(a.a)*sx, oz = -Math.sin(a.a)*sx;
+        bouquet(M.chain(M.T(h[12], h[13], h[14]), M.RY(a.a), M.RZ(-sx*.22), M.RX(.12)));
+        basket(M.chain(M.T(m[12] + ox*.1, m[13], m[14] + oz*.1), M.RY(a.a)));
+      }
       P(E.ball, at(fore, 0, 0, 0, f ? .028 : .04), f ? skin : top);
       P(B.fore, fore, f ? skin : top);
       if (!f) P(E.tube(1, 1), at(fore, 0, -.22, 0, .032, .035, .03), '#f4f1ea');
@@ -199,6 +212,12 @@ function Avatar(E) {
       const thumb = M.chain(hand, M.T(side*.02, -.012, .004), M.RZ(side*(waving ? .8 : .48)), M.RX(-bend*.5));
       P(digit, M.chain(thumb, M.S(.0092, .033, .0095)), skin, fine);
       P(digit, M.chain(thumb, M.T(0, -.03, 0), M.RZ(-side*.22), M.RX(-bend*.5), M.S(.0076, .025, .008)), skin, fine);
+    }
+
+    // while dancing the gifts wait on the ground beside them
+    if (a.carry && dancing && a.aside) {
+      basket(M.T(a.aside[0], .19, a.aside[1]));
+      bouquet(M.chain(M.T(a.aside[0] + .2, .11, a.aside[1]), M.RZ(-.3)));
     }
 
     // ---------- head ----------
@@ -227,6 +246,40 @@ function Avatar(E) {
       P(E.ball, M.chain(hd, M.T(.012, .15, .018), M.RZ(-.12), M.S(.14, .065, .13)), hair);
       for (let i = -2; i <= 2; i++) tuft(i*.05, .045, -.13, i*.12, .45, .045, .14);
       P(E.ball, M.chain(hd, M.T(-.04, .186, .045), M.RZ(.28), M.S(.06, .012, .04)), shine, { flat: true, ink: false });
+    }
+
+    function bouquet(b) {
+      P(E.tube(.085, .016), M.chain(b, M.T(0, .15, 0), M.S(1, .26, 1)), '#f7c6d6');
+      P(E.tube(1, 1), at(b, 0, .012, 0, .034, .03, .034), '#c4233f');
+      for (const q of [-1, 1]) {
+        P(E.ball, M.chain(b, M.T(q*.028, .0, .032), M.RZ(q*.9), M.S(.032, .014, .012)), '#c4233f');
+        P(E.ball, M.chain(b, M.T(q*.082, .165, 0), M.RZ(-q*.8), M.S(.024, .06, .012)), '#4f9a4c');
+      }
+      [[0, .235, 0, '#d81f3f'], [-.05, .2, .02, '#ff7aa2'], [.05, .2, .02, '#fff4f6'], [0, .19, .06, '#d81f3f'], [0, .2, -.055, '#ff7aa2'], [-.045, .205, -.04, '#d81f3f'],
+       [.045, .21, -.035, '#d81f3f'], [-.035, .165, .062, '#fff4f6'], [.042, .165, .058, '#ff7aa2'], [-.07, .16, 0, '#d81f3f'], [.072, .162, -.005, '#ff7aa2']].forEach(([x, y, z, c]) => {
+        P(E.ball, at(b, x, y, z, .033, .027, .033), c);
+        P(E.ball, at(b, x, y + .022, z, .013, .01, .013), shade(c, c === '#fff4f6' ? .9 : .7), { ink: false });
+      });
+    }
+    function basket(b) {
+      for (let i = 0; i <= 12; i++) { const an = i*Math.PI/12; P(E.ball, at(b, Math.cos(an)*.1, -.11 + Math.sin(an)*.11, 0, .014), '#8a5a2b'); }
+      P(E.tube(.11, .08), M.chain(b, M.T(0, -.105, 0), M.S(1, .09, 1)), '#b97c41');
+      P(E.tube(.117, .114), M.chain(b, M.T(0, -.098, 0), M.S(1, .018, 1)), '#7d4f24');
+      P(E.tube(.1, .095), M.chain(b, M.T(0, -.145, 0), M.S(1, .012, 1)), '#8a5a2b', { ink: false });
+      P(E.ball, at(b, 0, -.19, 0, .08, .012, .08), '#8a5a2b');
+      const bar = (x, y, z, rz, w, h, d, c, band) => {
+        const m = M.chain(b, M.T(x, y, z), M.RZ(rz));
+        P(E.box, M.chain(m, M.S(w, h, d)), c);
+        if (band) P(E.box, M.chain(m, M.T(0, h*.12, 0), M.S(w*1.08, h*.26, d*1.12)), band, { ink: false });
+      };
+      bar(-.055, -.072, .035, .3, .036, .12, .02, '#d4202a', '#ffffff');   // wafer bar
+      bar(-.012, -.062, .05, .06, .032, .11, .018, '#ffffff', '#f28c28');  // milk chocolate stick
+      bar(.035, -.064, .04, -.18, .038, .115, .018, '#4a2616', '#c9a045'); // slab
+      bar(.068, -.072, .0, -.42, .032, .11, .018, '#5b2a86', '#f2d16b');
+      bar(-.04, -.068, -.04, .2, .034, .11, .018, '#f6f0e6', '#c4233f');
+      for (const [x, z] of [[.012, -.03], [.052, -.045], [-.078, -.008]]) P(E.ball, at(b, x, -.078, z, .03), '#e9b93b');
+      P(E.ball, at(b, .062, -.07, .05, .028, .038, .028), '#f7f1e6');
+      P(E.tube(1, 1), at(b, .062, -.07, .05, .029, .022, .029), '#f28c28', { ink: false });
     }
 
     // dark outline first, then the cel-shaded colours
