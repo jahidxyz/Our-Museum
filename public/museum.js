@@ -221,6 +221,14 @@ const Museum = (() => {
     post({ type: 'say', say: what });
   }
 
+  // petals drifting down, in the garden and on the opening page
+  for (const box of document.querySelectorAll('.petals'))
+    for (let i = 0; i < 16; i++) {
+      const p = document.createElement('b'), size = 7 + (i*7) % 8;
+      p.style.cssText = `left:${(i*61 + 7) % 100}%;width:${size}px;height:${size*1.25}px;animation-duration:${9 + (i*5) % 9}s;animation-delay:-${(i*3.7) % 17}s`;
+      box.appendChild(p);
+    }
+
   async function open(data, opts = {}) {
     close();
     LANG = opts.lang || data.lang || 'en'; GENDER = data.host.gender; translate();
@@ -856,6 +864,7 @@ const Museum = (() => {
     const dt = Math.min(.05, Math.max(.001, (now - last)/1000)); last = now;
     if (!inter && $('#choco').hidden) clock += dt;
     $('#basket').hidden = !actors.partner.carry;
+    $('#petals').hidden = scene !== 'garden';
     if (inter) updateInterlude(dt);
     else if ($('#choco').hidden) {
       for (const w of waits.slice()) if (waits.includes(w) && w.id === story && w.test(dt)) { waits.splice(waits.indexOf(w), 1); w.ok(); }
@@ -879,7 +888,10 @@ const Museum = (() => {
       const hi = a.pose === 'sit' ? 1.72 : 2.14, p = project(a.x, hi, a.z);
       const place = (el, up) => { el.style.display = p ? '' : 'none'; if (p) el.style.transform = `translate(${p[0]}px,${p[1] - up}px) translate(-50%,-100%)`; };
       place(a.el, 0);
-      if (a.bubble) { place(a.bubble, 36 + (a.who === 'partner' ? 30 : 0)); a.sayT -= dt; if (a.sayT <= 0) { a.bubble.remove(); a.bubble = null; } }
+      // two name tags close together stand one above the other
+      const h = actors.host;
+      if (a !== h && p) { const q = project(h.x, h.pose === 'sit' ? 1.72 : 2.14, h.z); if (q && Math.abs(q[0] - p[0]) < 62 && Math.abs(q[1] - p[1]) < 30) place(a.el, 30); }
+      if (a.bubble) { place(a.bubble, 62 + (a.who === 'partner' ? 34 : 0)); a.sayT -= dt; if (a.sayT <= 0) { a.bubble.remove(); a.bubble = null; } }
     }
   }
 

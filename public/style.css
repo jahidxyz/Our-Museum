@@ -86,3 +86,38 @@ form>button,#done button{width:100%;margin-top:8px}
 #choco .list svg{width:100%;height:76px}#choco .list small{font-size:11px;font-weight:400;color:#6b5548}
 #choco .big{position:absolute;inset:0;background:rgba(15,13,20,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 #choco .big svg{width:min(80%,320px)}
+
+/* ---------- royal finish: gold, serif, soft glass ---------- */
+:root{--gold:#d9b76a;--rose:#e8506e;--serif:Georgia,'Noto Serif','Times New Roman',serif}
+body{background:radial-gradient(120% 60% at 50% 0,#34203a,#17161d 70%) fixed}
+header h1{color:#f6e3b4;letter-spacing:1px}
+header h1::after,#end h2::after,#load h1::after,#choco h2::after{content:'❦';display:block;font:18px var(--serif);color:var(--gold);margin-top:6px}
+section{border:1px solid #d9b76a2e}section h2{color:#f0dcae}
+button{background:linear-gradient(135deg,#ee6a84,#d23b62);box-shadow:0 4px 14px #0005;transition:transform .12s}
+button:active{transform:scale(.95)}
+button.ghost,#langs button,#thumbs button{background:#34313f;box-shadow:none}#langs button.on{background:#b8923f}
+.petals{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.petals b{position:absolute;top:-20px;border-radius:80% 0 80% 0;background:linear-gradient(135deg,#ffd3de,#f07a9a);opacity:.75;animation:fall linear infinite}
+@keyframes fall{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(34px,52vh) rotate(200deg)}100%{transform:translate(-18px,106vh) rotate(420deg)}}
+@media (prefers-reduced-motion:reduce){.petals{display:none}}
+#load{background:radial-gradient(90% 60% at 50% 35%,#5a2340,#2a1428 55%,#120d1a)}
+#load::before{content:'';position:absolute;inset:14px;border:1px solid #d9b76a80;border-radius:18px;box-shadow:inset 0 0 0 4px #0000,inset 0 0 0 5px #d9b76a33;pointer-events:none}
+#load>*:not(.petals){position:relative}
+#load h1{color:#f6e3b4;line-height:1.15;text-shadow:0 2px 18px #000a}
+#load .from{font:italic 18px var(--serif);color:#ffd5de}
+.seal{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:normal 30px var(--serif);color:#fff;background:radial-gradient(circle at 35% 30%,#f27a93,#a81f45);border:2px solid var(--gold);box-shadow:0 0 30px #e8506e80;animation:beat 1.6s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.12)}30%{transform:scale(1)}}
+.bar i{background:var(--gold)}
+#say{background:linear-gradient(160deg,#2c2033f2,#1b1622f2);border:1px solid #d9b76a99;box-shadow:0 10px 30px #0007;animation:rise .35s ease-out}
+#say p{font-size:16px;color:#fbefdc}
+@keyframes rise{from{opacity:0;translate:0 12px}}
+.tag{background:#241a2bd9;border:1px solid #d9b76a80;border-radius:999px;padding:3px 11px;font-family:var(--serif)}
+.bubble{background:#fffaf0;border:1px solid var(--gold);box-shadow:0 4px 14px #0004;font-family:var(--serif)}
+#her>button,#hud nav button,#sound,#back,#skip{background:#241a2bcc;border:1px solid #d9b76a66;backdrop-filter:blur(6px)}
+#phrases button{background:#fffaf0;border:1px solid var(--gold);font-family:var(--serif)}
+#end{background:linear-gradient(transparent,#2a1428ee 40%)}
+#end h2{color:#f6e3b4}#end p{font:italic 19px var(--serif);color:#ffd5de}
+#choco h2{color:#f6e3b4}
+#choco .list button{background:linear-gradient(#fffaf0,#f7e6c9);border:1px solid var(--gold);color:#2a1a12}
+#zoom img{border:6px solid var(--gold);outline:2px solid #7a5a22;box-shadow:0 0 40px #d9b76a40}
+#log{background:linear-gradient(#2a1a30,#1b1622)}
