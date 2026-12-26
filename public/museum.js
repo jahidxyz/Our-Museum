@@ -255,6 +255,7 @@ const Museum = (() => {
       $('.bar i').style.width = (100 * (i + 1) / room.photos.length) + '%';
     }
     actors = { host: makeActor('host', room.host), partner: makeActor('partner', room.partner) };
+    actors.host.mate = actors.partner; actors.partner.mate = actors.host;
     me = actors[key ? 'host' : 'partner']; other = actors[key ? 'partner' : 'host'];
     Object.assign(me, { x: 0, z: 8.8, a: Math.PI }); Object.assign(other, { x: -1.6, z: 2.6, a: 0 });
     Object.values(actors).forEach(tagFor);
@@ -436,8 +437,9 @@ const Museum = (() => {
     });
     await line(`${P}...`, 2.5, t('kiss'));
     const K = clock, x0 = h.x, x1 = g.x;
-    await until(dt => { const k = Math.min(1, (clock - K)/1.2); h.x = x0 + (-.215 - x0)*k; g.x = x1 + (.215 - x1)*k; return k === 1; });
+    // the pose starts first: it is what lets them stand this close
     h.pose = g.pose = 'kiss'; h.t = g.t = 0;
+    await until(dt => { const k = Math.min(1, (clock - K)/1.2); h.x = x0 + (-.212 - x0)*k; g.x = x1 + (.212 - x1)*k; return k === 1; });
     shot = () => { const an = Math.sin((clock - K)*.35)*.45; return { eye: [Math.sin(an)*2.6, 1.7, -6 + Math.cos(an)*2.6], at: [0, 1.52, -6] }; };
     Sound.chime(); hearts(h);
     await sleep(2.2); hearts(g);

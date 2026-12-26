@@ -221,7 +221,14 @@ function Avatar(E) {
     }
 
     // ---------- head ----------
-    const hd = M.chain(body, M.T(0, .76, 0), M.RZ(tilt), M.T(0, -.06, 0), M.S(f ? 1.07 : 1.08, 1.08, f ? 1.06 : 1.08), M.T(0, .07, 0));
+    // for a kiss the taller one bends down and the other lifts their chin, so the lips really meet
+    let nod = 0, reachIn = 0;
+    if (a.pose === 'kiss') {
+      const k = Math.min(1, a.t*1.6), mixed = a.mate && (a.mate.info.gender === 'female') !== f;
+      [nod, reachIn] = mixed ? (f ? [-.275, .016] : [.27, .04]) : [0, f ? .028 : .016];
+      nod *= k; reachIn *= k; tilt = (a.who === 'host' ? .05 : -.05)*k;
+    }
+    const hd = M.chain(body, M.T(0, .76, reachIn), M.RX(nod), M.RZ(tilt), M.T(0, -.06, 0), M.S(f ? 1.07 : 1.08, 1.08, f ? 1.06 : 1.08), M.T(0, .07, 0));
     P(head, hd, skin);
     for (const q of [-1, 1]) P(E.ball, at(hd, q*.145, -.01, -.015, .018, .035, .025), skin);
     const tuft = (x, y, z, rz, rx, wid, len, color = hair, thick = .45) => P(spike, M.chain(hd, M.T(x, y, z), M.RZ(rz), M.RX(rx), M.S(wid, len, wid*thick)), color);
@@ -231,7 +238,7 @@ function Avatar(E) {
       // side-swept fringe, face-framing locks and long hair down the back
       for (const [x, rz, len, wid] of [[-.095, -.5, .13, .045], [-.045, -.62, .14, .052], [.012, -.75, .13, .05], [.055, .55, .115, .045], [.1, .3, .12, .04]]) tuft(x, .165 - Math.abs(x)*.25, .128 - x*x*3, rz, -.2, wid, len);
       for (const q of [-1, 1]) {
-        P(lock, M.chain(hd, M.T(q*.143, .09, .035), M.RZ(q*.07), M.S(.036, .31, .045)), hair);
+        P(lock, M.chain(hd, M.T(q*.143, .09, a.pose === 'kiss' ? -.045 : .035), M.RZ(q*.07), M.S(.036, .31, .045)), hair);
         P(lock, M.chain(hd, M.T(q*.11, .07, -.07), M.RZ(q*.1), M.S(.075, .48, .06)), hair);
       }
       P(lock, M.chain(hd, M.T(0, .12, -.095), M.RX(.06), M.S(.15, .58, .075)), hair);
