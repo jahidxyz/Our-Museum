@@ -20,7 +20,10 @@ function Engine(canvas) {
     void main(){N=mat3(m)*n;U=t;vec4 w=m*vec4(p,1.);if(ow>0.)w.xyz+=normalize(N)*ow;gl_Position=vp*w;}`));
   gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 N;varying vec2 U;uniform vec4 col;uniform sampler2D tex;uniform float useTex,lit,dim,toon;
     void main(){vec4 c=col;if(useTex>.5)c*=texture2D(tex,U);
-    if(lit>.5){vec3 n=normalize(N);float l=.68+.2*n.y+.2*max(dot(n,normalize(vec3(.35,.5,.8))),0.);if(toon>.5){float d=dot(n,normalize(vec3(.35,.5,.8)));l=.94+.08*smoothstep(-.02,.06,d)+.04*smoothstep(.8,.86,d);}c.rgb*=l;}c.rgb*=dim;gl_FragColor=c;}`));
+    if(lit>.5){vec3 n=normalize(N);float l=.68+.2*n.y+.2*max(dot(n,normalize(vec3(.35,.5,.8))),0.);if(toon>.5){float d=dot(n,normalize(vec3(.45,.55,.7)));
+    // two tones: warm light, cool rosy shade; a thin light along the far side
+    c.rgb*=mix(toon>1.5?vec3(.93,.80,.79):vec3(.80,.70,.80),vec3(1.),toon>1.5?smoothstep(-.3,.25,d):smoothstep(-.12,.1,d))*(1.+.05*smoothstep(.55,.95,d));
+    c.rgb+=.10*smoothstep(.55,.8,dot(n,normalize(vec3(-.8,.45,-.35))));l=1.;}c.rgb*=l;}c.rgb*=dim;gl_FragColor=c;}`));
   gl.linkProgram(prog); gl.useProgram(prog);
   const loc = {}; for (const u of ['vp','m','col','useTex','lit','dim','tex','ow','toon']) loc[u] = gl.getUniformLocation(prog, u);
   const at = ['p','n','t'].map(a => gl.getAttribLocation(prog, a)); at.forEach(a => gl.enableVertexAttribArray(a));
@@ -69,7 +72,7 @@ function Engine(canvas) {
     gl.uniform4f(loc.col, ...rgb(color), opt.alpha === undefined ? 1 : opt.alpha);
     gl.uniform1f(loc.useTex, opt.tex ? 1 : 0);
     gl.uniform1f(loc.lit, opt.flat || opt.ink > 0 ? 0 : 1);
-    gl.uniform1f(loc.ow, opt.ink > 0 ? opt.ink : 0); gl.uniform1f(loc.toon, opt.toon ? 1 : 0);
+    gl.uniform1f(loc.ow, opt.ink > 0 ? opt.ink : 0); gl.uniform1f(loc.toon, +opt.toon || 0);
     // outlines: only the faces turned away from the camera
     if (opt.ink > 0) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE);
     if (opt.tex) gl.bindTexture(gl.TEXTURE_2D, opt.tex);
