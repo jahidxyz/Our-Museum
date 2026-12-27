@@ -27,6 +27,9 @@ She hugs him, receives a bouquet and a chocolate basket (tap 🧺 to look inside
 ## Music
 Upload your own song (MP3/M4A, up to 8 MB) on the create or edit page; it loops during the visit.
 
+## The story
+Five chapters: garden, New Year fireworks, museum, a sealed love letter, and a wish with sky lanterns. The letter and the "together since" date are set on the create or edit page.
+
 ## Links
 - Partner link: `/m/<id>`
 - Your own link: `/m/<id>#me=<key>` (walk in as the host; live together with your partner)

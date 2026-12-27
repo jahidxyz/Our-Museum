@@ -83,31 +83,31 @@ function Garden(E) {
     vec3 c=mix(lo,hi,pow(y,.7));
     vec3 sun=normalize(vec3(-.45,.2-.18*s,-.87));c+=vec3(1.,.8,.5)*pow(max(dot(n,sun),0.),220.)*(1.-k)+vec3(1.,.6,.3)*pow(max(dot(n,sun),0.),12.)*.35*(1.-k);
     vec3 cell=floor(n*300.);c+=step(.997,h(cell))*k*y*(.5+.5*h(cell+1.));
-    float m=dot(n,normalize(vec3(.17,.34,-.92)));c+=k*(smoothstep(.9991,.9994,m)*vec3(1.,.97,.9)+pow(max(m,0.),300.)*.35);
+    float m=dot(n,normalize(vec3(-.15,.34,-.92)));c+=k*(smoothstep(.9991,.9994,m)*vec3(1.,.97,.9)+pow(max(m,0.),300.)*.35);
     gl_FragColor=vec4(c,1.);}`, [['p', 2]], ['f', 'r', 'u', 'time']);
 
   const flora = program(`attribute vec3 c;attribute vec2 o,t;attribute float s;uniform mat4 vp;uniform vec3 r,u,eye;uniform float clock;varying vec2 U;varying float S,D;
     void main(){vec3 up=normalize(mix(vec3(0.,1.,0.),u,.6));float sway=sin(clock*1.3+s*40.+c.x*.6)*.035*(o.y+.5);
     vec3 p=c+r*(o.x+sway)+up*o.y;U=t;S=s;D=distance(p,eye);gl_Position=vp*vec4(p,1.);}`,
-    `varying vec2 U;varying float S,D;uniform sampler2D a,b;uniform float time;
+    `varying vec2 U;varying float S,D;uniform sampler2D a,b;uniform float time;uniform vec3 flash;
     void main(){float k=smoothstep(0.,1.,(time-1.-S*.5)*2.);vec4 x=mix(texture2D(a,U),texture2D(b,U),k);if(x.a<.45)discard;
     vec3 tint=mix(vec3(1.04,.99,.93),vec3(1.,.82,.8),clamp(time,0.,1.));
-    vec3 col=x.rgb/x.a*mix(tint*(.85+.3*S),vec3(1.12),k);
+    vec3 col=x.rgb/x.a*mix(tint*(.85+.3*S),vec3(.62,.6,.74)+flash,k);
     vec3 fog=mix(mix(vec3(.93,.68,.52),vec3(.78,.36,.4),clamp(time,0.,1.)),vec3(.3,.27,.42),clamp(time-1.,0.,1.));
     gl_FragColor=vec4(mix(col,fog,smoothstep(14.,55.,D)*.8),1.);}`,
-    [['c', 3], ['o', 2], ['t', 2], ['s', 1]], ['vp', 'r', 'u', 'eye', 'clock', 'a', 'b', 'time']);
+    [['c', 3], ['o', 2], ['t', 2], ['s', 1]], ['vp', 'r', 'u', 'eye', 'clock', 'a', 'b', 'time', 'flash']);
 
   const grass = program(`attribute vec3 p;attribute float h,s;uniform mat4 vp;uniform vec3 eye;uniform float clock;varying float H,S,D;
     void main(){vec3 q=p;q.x+=sin(clock*1.6+p.x*.7+p.z*.5)*.06*h*h;H=h;S=s;D=distance(q,eye);gl_Position=vp*vec4(q,1.);}`,
-    `varying float H,S,D;uniform float time;
+    `varying float H,S,D;uniform float time;uniform vec3 flash;
     void main(){vec3 col=mix(vec3(.13,.24,.09),mix(vec3(.42,.6,.2),vec3(.68,.64,.28),S),H);
-    col*=mix(vec3(1.),vec3(1.,.72,.68),clamp(time,0.,1.));col=mix(col,col*vec3(.3,.45,.8),clamp(time-1.,0.,1.));
+    col*=mix(vec3(1.),vec3(1.,.72,.68),clamp(time,0.,1.));col=mix(col,col*(vec3(.3,.45,.8)+flash),clamp(time-1.,0.,1.));
     vec3 fog=mix(mix(vec3(.93,.68,.52),vec3(.78,.36,.4),clamp(time,0.,1.)),vec3(.3,.27,.42),clamp(time-1.,0.,1.));
     gl_FragColor=vec4(mix(col,fog,smoothstep(14.,55.,D)*.8),1.);}`,
-    [['p', 3], ['h', 1], ['s', 1]], ['vp', 'eye', 'clock', 'time']);
+    [['p', 3], ['h', 1], ['s', 1]], ['vp', 'eye', 'clock', 'time', 'flash']);
 
   const spark = program(`attribute vec3 p,col;attribute float size;uniform mat4 vp;uniform float scale;varying vec3 C;
-    void main(){C=col;gl_Position=vp*vec4(p,1.);gl_PointSize=clamp(size*scale/gl_Position.w,1.,40.);}`,
+    void main(){C=col;gl_Position=vp*vec4(p,1.);gl_PointSize=clamp(size*scale/gl_Position.w,1.,mix(40.,150.,step(.3,size)));}`,
     `varying vec3 C;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,0.,d);gl_FragColor=vec4(C*(a*a+smoothstep(.35,0.,d)),1.);}`,
     [['p', 3], ['col', 3], ['size', 1]], ['vp', 'scale']);
 
@@ -164,8 +164,18 @@ function Garden(E) {
     for (const [x, y] of pts.slice(0, FLY)) target.push([at[0] + (x - 300)*k, at[1] - (y - 170)*k, at[2]]);
   }
 
+  const glowBuf = buffer(new Float32Array(80*7), gl.DYNAMIC_DRAW);
   let formed = 0;
   return {
+    // soft lights: [x, y, z, r, g, b, size] each
+    glows(view, list) {
+      if (!list.length) return;
+      use(spark, glowBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(list.slice(0, 80).flat()));
+      gl.uniformMatrix4fv(spark.u.vp, false, view.vp); gl.uniform1f(spark.u.scale, gl.drawingBufferHeight / (2*view.tan));
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+      gl.drawArrays(gl.POINTS, 0, Math.min(80, list.length));
+      gl.disable(gl.BLEND); gl.depthMask(true);
+    },
     write, unwrite() { target.length = 0; },
     sky(view, time) {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -173,13 +183,13 @@ function Garden(E) {
       gl.uniform3fv(sky.u.f, view.f); gl.uniform3fv(sky.u.r, view.r.map(v => v*view.tan*view.asp)); gl.uniform3fv(sky.u.u, view.u.map(v => v*view.tan));
       gl.uniform1f(sky.u.time, time); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
     },
-    plants(view, time, clock, dt) {
+    plants(view, time, clock, dt, flash = [0, 0, 0]) {
       use(grass, grassBuf);
-      gl.uniformMatrix4fv(grass.u.vp, false, view.vp); gl.uniform3fv(grass.u.eye, view.eye); gl.uniform1f(grass.u.clock, clock); gl.uniform1f(grass.u.time, time);
+      gl.uniformMatrix4fv(grass.u.vp, false, view.vp); gl.uniform3fv(grass.u.eye, view.eye); gl.uniform1f(grass.u.clock, clock); gl.uniform1f(grass.u.time, time); gl.uniform3fv(grass.u.flash, flash);
       gl.drawArrays(gl.TRIANGLES, 0, gv.length/5);
       use(flora, floraBuf);
       gl.uniformMatrix4fv(flora.u.vp, false, view.vp); gl.uniform3fv(flora.u.r, view.r); gl.uniform3fv(flora.u.u, view.u); gl.uniform3fv(flora.u.eye, view.eye);
-      gl.uniform1f(flora.u.clock, clock); gl.uniform1f(flora.u.time, time); gl.uniform1i(flora.u.a, 0); gl.uniform1i(flora.u.b, 1);
+      gl.uniform1f(flora.u.clock, clock); gl.uniform1f(flora.u.time, time); gl.uniform3fv(flora.u.flash, flash); gl.uniform1i(flora.u.a, 0); gl.uniform1i(flora.u.b, 1);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, night); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, day);
       gl.drawArrays(gl.TRIANGLES, 0, fv.length/8);
 

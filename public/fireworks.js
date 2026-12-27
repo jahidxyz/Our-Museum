@@ -2,7 +2,7 @@
 function Fireworks(canvas, boom) {
   const g = canvas.getContext('2d'), TAU = Math.PI*2;
   const HUES = [350, 42, 190, 285, 130, 18, 330, 55];
-  let w = 0, h = 0, rockets = [], sparks = [], wait = 0, on = false, n = 0;
+  let w = 0, h = 0, rockets = [], sparks = [], light = [0, 0, 0], wait = 0, on = false, n = 0;
   const rand = (a, b) => a + Math.random()*(b - a);
 
   function size() {
@@ -27,17 +27,21 @@ function Fireworks(canvas, boom) {
       const life = kind === 3 ? rand(1.8, 2.8) : rand(1.3, 2);
       sparks.push({ x, y, vx, vy, life, age: 0, hue: kind === 3 ? 44 : kind === 1 ? 345 : hue + rand(-14, 14), heavy: kind === 3 ? 55 : kind === 1 ? 12 : 32 });
     }
+    const c = kind === 3 ? [1, .8, .4] : [0, 8, 4].map(k => { const q = (k + (kind === 1 ? 345 : hue)/30) % 12; return .5 - .5*Math.max(-1, Math.min(q - 3, 9 - q, 1)); });
+    light = light.map((v, i) => Math.min(.75, v + c[i]*.5));
     boom();
   }
   return {
     get on() { return on; },
+    get light() { return light; },
     start() {
       on = true; canvas.hidden = false; size(); rockets = []; sparks = []; wait = .8; n = 0;
       launch(w*.5, h*.3);
     },
-    stop() { on = false; canvas.hidden = true; rockets = []; sparks = []; },
+    stop() { on = false; canvas.hidden = true; rockets = []; sparks = []; light = [0, 0, 0]; },
     update(dt) {
       if (!on) return;
+      light = light.map(v => v*Math.pow(.2, dt));
       if (canvas.clientWidth !== w || canvas.clientHeight !== h) size();
       if ((wait -= dt) <= 0) {
         wait = rand(.25, .55);

@@ -15,6 +15,7 @@
   // grey example words, in the language the partner will see
   function examples() {
     for (const w of WORDS) { const s = STRINGS[form.elements.lang.value][w]; form.elements['line_' + w].placeholder = s; }
+    form.elements.letter.placeholder = STRINGS[form.elements.lang.value].letterText;
   }
   let ui = LANG;
   function setUI(lang) {
@@ -26,7 +27,7 @@
 
   const data = () => {
     const f = new FormData(form), p = who => ({ name: f.get(who + '_name').trim(), title: f.get(who + '_title').trim(), gender: f.get(who + '_gender'), color: f.get(who + '_color') });
-    return { lang: f.get('lang'), title: f.get('title').trim(), message: f.get('message').trim(), theme: f.get('theme'), host: p('host'), partner: p('partner'), lines: Object.fromEntries(WORDS.map(w => [w, f.get('line_' + w).trim()])) };
+    return { lang: f.get('lang'), title: f.get('title').trim(), message: f.get('message').trim(), letter: f.get('letter').trim(), since: f.get('since'), theme: f.get('theme'), host: p('host'), partner: p('partner'), lines: Object.fromEntries(WORDS.map(w => [w, f.get('line_' + w).trim()])) };
   };
 
   // shrink photos in the browser so uploads stay small
@@ -131,7 +132,7 @@
   function edit(room, key, lang) {
     editing = { id: room.id, key };
     const set = (name, value) => { form.elements[name].value = value || (name === 'theme' ? 'ruby' : ''); };
-    for (const name of ['lang', 'title', 'message', 'theme']) set(name, room[name]);
+    for (const name of ['lang', 'title', 'message', 'theme', 'letter', 'since']) set(name, room[name]);
     for (const who of ['host', 'partner']) for (const k of ['name', 'title', 'gender', 'color']) set(`${who}_${k}`, room[who][k]);
     for (const w of WORDS) set('line_' + w, room.lines && room.lines[w]);
     track = room.music ? { id: room.music.id, name: room.music.name, url: room.music.url } : null; showTrack();

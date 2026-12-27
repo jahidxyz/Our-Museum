@@ -33,6 +33,12 @@
       <div id="track" hidden><p></p><audio controls loop preload="metadata"></audio><button type="button" class="ghost" data-t="removeMusic"></button></div>
     </section>
     <section>
+      <h2 data-t="letterSec"></h2>
+      <p class="hint" data-t="letterHint"></p>
+      <label><textarea name="letter" maxlength="900" rows="7"></textarea></label>
+      <label><span data-t="sinceLabel"></span><input name="since" type="date" min="1950-01-01"></label>
+    </section>
+    <section>
       <h2 data-t="wordsSec"></h2>
       <p class="hint" data-t="wordsHint"></p>
       <div id="lines"></div>
@@ -79,8 +85,13 @@
     </nav>
   </div>
   <div id="fade"></div>
+  <div id="chapter" hidden><small></small><b></b></div>
+  <div id="letter" hidden>
+    <button id="envelope"><span class="to"></span><i>♥</i><em data-t="openLetter"></em></button>
+    <div class="paper"><p class="to"></p><p class="text"></p><p class="sign"></p><p class="days"></p><button class="close" data-t="closeLetter"></button></div>
+  </div>
   <div id="end" hidden><h2></h2><p></p><button id="again" data-t="again"></button><button id="stay" class="ghost" data-t="stay"></button></div>
-  <div id="load"><div class="petals"></div><i class="seal">♥</i><h1></h1><p class="from"></p><div class="bar"><i></i></div><p class="pct"></p><p class="note"></p><button id="enter" hidden data-t="enter"></button><button id="edit" class="ghost" hidden data-t="edit"></button><button id="visits" class="ghost" hidden data-t="visits"></button></div>
+  <div id="load"><div class="petals"></div><i class="seal">♥</i><h1></h1><p class="from"></p><p class="days"></p><div class="bar"><i></i></div><p class="pct"></p><p class="note"></p><button id="enter" hidden data-t="enter"></button><button id="edit" class="ghost" hidden data-t="edit"></button><button id="visits" class="ghost" hidden data-t="visits"></button></div>
   <div id="choco" hidden><h2 data-t="basketTitle"></h2><div class="list"></div><button class="close" data-t="closeBtn"></button><div class="big" hidden></div></div>
   <div id="log" hidden><h2 data-t="visits"></h2><div></div><button data-t="closeBtn"></button></div>
   <div id="zoom" hidden><img alt=""><p></p></div>

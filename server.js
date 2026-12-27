@@ -14,6 +14,8 @@ const hits = new Map();      // ip -> timestamps (simple create limit)
 
 const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+const letter = s => String(s || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 900);
+const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : '';
 const person = p => ({ name: clean(p && p.name, 20), title: clean(p && p.title, 24), gender: p && p.gender === 'female' ? 'female' : 'male', color: /^#[0-9a-f]{6}$/i.test(p && p.color) ? p.color : '#1f4f4a' });
 
 function readBody(req, limit) {
@@ -29,7 +31,7 @@ function readBody(req, limit) {
 const filesOf = room => room.files || room.captions.map((c, i) => i);
 const LINES = { leg1: 140, leg2: 140, leg3: 140, welcome: 140, after: 80, love: 80, forYou: 16 };
 
-const EVENTS = ['open', 'enter', 'stop', 'zoom', 'act', 'say', 'next', 'skip', 'again', 'stay', 'sound', 'back', 'end', 'leave', 'return', 'basket', 'choco'];
+const EVENTS = ['open', 'enter', 'stop', 'zoom', 'act', 'say', 'next', 'skip', 'again', 'stay', 'sound', 'back', 'end', 'leave', 'return', 'basket', 'choco', 'letter', 'lantern'];
 
 // which kind of sound file this really is, from its first bytes
 function audioType(b) {
@@ -78,7 +80,7 @@ function parse(b, old) {
     theme: ['ruby', 'emerald', 'sapphire', 'ivory'].includes(b.theme) ? b.theme : 'ruby',
     lang: b.lang === 'ru' ? 'ru' : 'en',
     host: person(b.host), partner: person(b.partner),
-    captions, files, next, lines, music
+    captions, files, next, lines, music, letter: letter(b.letter), since: day(b.since)
   };
   return { fields, added, removed };
 }

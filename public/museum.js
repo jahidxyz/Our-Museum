@@ -239,6 +239,7 @@ const Museum = (() => {
     $('#edit').hidden = !opts.onEdit; $('#edit').onclick = () => { close(); opts.onEdit(); };
     $('#load h1').textContent = room.title;
     $('#load .from').textContent = t('from', { host: room.host.name, guest: room.partner.name });
+    $('#load .days').textContent = togetherLine();
     $('.pct').textContent = t('preparing'); $('.bar i').style.width = '0';
     $('#tags').textContent = '';
     E = E || Engine($('#c'));
@@ -350,6 +351,62 @@ const Museum = (() => {
     return { eye: [x + side, up, z + back], at: [x, 1.15, z - ahead] };
   };
 
+  // ---------- chapters, the letter, the lanterns ----------
+  const paused = () => !$('#choco').hidden || !$('#letter').hidden;
+  function chapter(n) {
+    const c = $('#chapter');
+    c.querySelector('small').textContent = t('chapter', { n: ['I', 'II', 'III', 'IV', 'V'][n - 1] });
+    c.querySelector('b').textContent = t('chapter' + n);
+    // on the dark screen in the middle, otherwise low, away from their faces
+    c.classList.toggle('low', !$('#fade').classList.contains('on'));
+    c.hidden = true; void c.offsetWidth; c.hidden = false;   // restart the animation
+    $('#hud').classList.add('titled'); $('#phrases').hidden = true;
+    c.onanimationend = () => { c.hidden = true; $('#hud').classList.remove('titled'); };
+  }
+  const daysTogether = () => {
+    if (!room.since) return 0;
+    const [y, m, d] = room.since.split('-').map(Number), now = new Date();
+    return Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(y, m - 1, d))/864e5) + 1;
+  };
+  function togetherLine() {
+    const n = daysTogether();
+    return n > 0 ? t('together_' + new Intl.PluralRules(LANG).select(n), { n: n.toLocaleString(LANG) }) : '';
+  }
+  // a sealed envelope; the story waits until it has been read
+  function readLetter() {
+    const box = $('#letter');
+    $('#phrases').hidden = true; box.classList.remove('open'); box.hidden = false;
+    box.querySelectorAll('.to').forEach(e => e.textContent = t('letterFor', { guest: room.partner.name }));
+    box.querySelector('.text').textContent = room.letter || t('letterText', { guest: room.partner.name });
+    box.querySelector('.sign').textContent = room.host.name + ' ♥';
+    box.querySelector('.days').textContent = togetherLine();
+    return new Promise(ok => {
+      $('#envelope').onclick = () => { box.classList.add('open'); box.querySelector('.paper').scrollTop = 0; log('letter'); Sound.chime(); };
+      box.querySelector('.close').onclick = () => { box.hidden = true; ok(); };
+    });
+  }
+  let lanterns = [];
+  function releaseLanterns(x, z) {
+    lanterns = [{ x, y: 1.35, z: z - .55, s: 1.25, v: .5, wait: 0, p: 0 }];
+    for (let i = 0; i < 34; i++) lanterns.push({ x: x + Math.sin(i*2.4)*(2 + i*.32), y: -.4, z: z - 4 - (i*3.7) % 19, s: .9 + (i % 4)*.14, v: .5 + (i % 5)*.07, wait: 2 + i*.32, p: i*1.7 });
+  }
+  function drawLanterns(dt) {
+    const lights = [];
+    if (lanterns.length) E.begin(view.vp, null, 1.15);
+    for (const l of lanterns) {
+      if ((l.wait -= dt) > 0) continue;
+      l.y += l.v*dt; l.p += dt;
+      const x = l.x + Math.sin(l.p*.6)*.25, m = M.chain(M.T(x, l.y, l.z), M.RZ(Math.sin(l.p*.9)*.06), M.S(l.s, l.s, l.s));
+      E.draw(E.tube(.17, .125), M.chain(m, M.T(0, .21, 0), M.S(1, .42, 1)), '#ffb457', { flat: true });
+      E.draw(E.ball, M.chain(m, M.T(0, .21, 0), M.S(.17, .07, .17)), '#ffd08a', { flat: true });
+      E.draw(E.tube(.128, .122), M.chain(m, M.T(0, -.1, 0), M.S(1, .11, 1)), '#fff0b8', { flat: true });
+      lights.push([x, l.y, l.z + .35, .5, .27, .08, 1.5*l.s]);
+    }
+    lanterns = lanterns.filter(l => l.y < 24);
+    return lights;
+  }
+  function clearScenes() { $('#chapter').hidden = true; $('#hud').classList.remove('titled'); $('#letter').hidden = true; lanterns = []; }
+
   // ---------- New Year fireworks: our own private celebration ----------
   let fw;
   function stopFireworks() { if (fw) fw.stop(); $('#wish').hidden = true; }
@@ -370,6 +427,7 @@ const Museum = (() => {
     const T = clock;
     // from behind them, looking up
     shot = () => { const k = Math.min(1, (clock - T)/13), an = .16 - .32*k; return { eye: [x + Math.sin(an)*3.3, 1.5, z + Math.cos(an)*3.3], at: [x, 2.35, z - 3] }; };
+    chapter(2);
     await dusk(2, 2.5);
     fw.start();
     await sleep(1.5);
@@ -385,7 +443,7 @@ const Museum = (() => {
   }
 
   async function playStory() {
-    endInterlude(); stopFireworks(); $('#choco').hidden = true; const id = {}; story = id; waits = []; ride = null; unlook(); goal = null; tour = null; pair = null; cancelPair();
+    endInterlude(); stopFireworks(); clearScenes(); $('#choco').hidden = true; const id = {}; story = id; waits = []; ride = null; unlook(); goal = null; tour = null; pair = null; cancelPair();
     $('#hud').classList.add('story'); $('#skip').hidden = false; $('#end').hidden = true; $('#say').hidden = true;
     $('#fade').classList.remove('on');
     const h = host(), g = guest(), H = room.host.name, P = room.partner.name;
@@ -397,6 +455,7 @@ const Museum = (() => {
     const t0 = clock;
     shot = () => { const k = Math.max(0, 1 - (clock - t0)/6), e = k*k, an = e*1.5; return { eye: [g.x + Math.sin(an)*26*e, 2.1 + 15*e, g.z + 3.8 + Math.cos(an)*14*e], at: [g.x, 1.1, g.z - 4 - 8*e] }; };
     shot.snap = true;
+    chapter(1);
     await sleep(3.5);
     // 2. the host walks up and takes their hand
     walkTo(h, pathX(19.2) - .05, 19.2, () => { h.a = 0; });
@@ -457,6 +516,7 @@ const Museum = (() => {
     await until(dt => (gate = Math.min(1, gate + dt*.55)) === 1);
     stroll(-9.6, -12.4);
     await sleep(1.6); await fade(true);
+    chapter(3); await sleep(2.2);
     // 5. inside the museum
     scene = 'museum'; shot = null;
     pairAt(0, 7.2, Math.PI); for (const a of [h, g]) a.speed = 0;
@@ -491,23 +551,32 @@ const Museum = (() => {
     await sleep(2.6);
     speak(h, words('love', { guest: P }), 4);
     await sleep(3);
-    // 7. ending: night in the garden
+    // 7. a letter, only for the guest
+    chapter(4); await sleep(2.6);
+    await readLetter();
+    if (story !== id) return;
+    hearts(g); await sleep(1.2);
+    // 8. ending: night in the garden, a wish and lanterns
     await fade(true);
+    chapter(5); await sleep(2.2);
     scene = 'garden'; skyTime = 2; gate = 0;
     pairAt(pathX(9), 9, Math.PI); h.pose = g.pose = 'idle';
     const x = pathX(9);
     shot = () => ({ eye: [x, 2.1, 15.5], at: [x, 2.7, 4] }); shot.snap = true;
-    G.write(words('forYou'), [x, 4.1, 4], 6.2);
     await fade(false);
-    await sleep(8);
+    await line(t('wishAsk', { guest: P }), 20, t('wishGo'));
+    log('lantern'); Sound.chime(); releaseLanterns(x, 9);
+    await sleep(4.5);
+    G.write(words('forYou'), [x, 4.1, 4], 6.2);
+    await sleep(9);
     $('#end h2').textContent = t('end');
-    $('#end p').textContent = `${H} ♥ ${P}`;
+    $('#end p').textContent = `${H} ♥ ${P}` + (togetherLine() ? '\n' + togetherLine() : '');
     $('#end').hidden = false; log('end');
   }
 
   // leave the story and walk around freely in the museum
   function freeRoam() {
-    endInterlude(); stopFireworks(); story = null; waits = []; ride = null; unlook(); shot = null; scene = 'museum'; G.unwrite();
+    endInterlude(); stopFireworks(); clearScenes(); story = null; waits = []; ride = null; unlook(); shot = null; scene = 'museum'; G.unwrite();
     $('#hud').classList.remove('story'); $('#skip').hidden = true; $('#end').hidden = true; $('#say').hidden = true; $('#fade').classList.remove('on');
     $('#tags').querySelectorAll('.bubble').forEach(b => b.remove()); host().bubble = guest().bubble = null;
     place(host(), -.7, 4, Math.PI); place(guest(), .7, 4, Math.PI);
@@ -516,7 +585,7 @@ const Museum = (() => {
   }
 
   function close() {
-    endInterlude(); stopFireworks(); visit = ''; Sound.waltz(false); story = null; waits = []; ride = null; shot = null; viewing = false; $('#tags').classList.remove('hide');
+    endInterlude(); stopFireworks(); clearScenes(); visit = ''; Sound.waltz(false); story = null; waits = []; ride = null; shot = null; viewing = false; $('#tags').classList.remove('hide');
     if (raf) cancelAnimationFrame(raf); raf = null;
     if (es) es.close(); es = null;
     $('#museum').hidden = true; $('#say').hidden = true; Sound.stop();
@@ -778,11 +847,23 @@ const Museum = (() => {
       const a = Math.atan2(pathX(z + .5) - pathX(z), .5);
       E.draw(E.quad, M.chain(M.T(pathX(z + .25), .004 + (z % 1 ? .001 : 0), z + .25), M.RY(a), M.RX(-Math.PI/2), M.S(1.7, .62, 1)), shade(s > .7 ? '#a9795f' : '#c49a74', '#3a3a55'), { flat: true });
     }
+    // the palace: steps of cornice, columns, tall windows that light up at dusk, a gilded dome
+    const stone = shade('#efe3d2', '#6a6488'), trim = shade('#fff6e6', '#8a82a6'), roof = shade('#6d4a5c', '#2c2440'), lit = shade(s > .5 ? '#ffd58a' : '#8fa3b8', '#ffcf7a');
+    box(0, 3, -17, 14, 6, 1.6, stone); box(0, 6.08, -17, 14.5, .26, 2, trim); box(0, 6.4, -17, 14, .4, 1.6, roof);
+    box(0, 3.5, -16.6, 5, 7, 1.6, stone); box(0, 7.1, -16.6, 5.5, .28, 2, trim);
+    for (let i = 0; i < 6; i++) box(0, 7.32 + i*.17, -16.5, 5.2 - i*.86, .18, 1.5, i % 2 ? stone : trim);
+    E.draw(E.ball, M.chain(M.T(0, 8, -17.6), M.S(1.5, 1.7, 1.5)), shade('#d9b255', '#8a7440')); E.draw(E.ball, M.chain(M.T(0, 9.85, -17.6), M.S(.14, .3, .14)), '#ffe2a8', { flat: true });
+    for (const cx of [-6.7, -4.9, -3.1, 3.1, 4.9, 6.7]) { box(cx, 3, -16.1, .3, 5.8, .24, trim); box(cx, 5.85, -16.08, .46, .2, .34, trim); }
+    for (const cx of [-5.8, -4, 4, 5.8]) { box(cx, 4.75, -16.16, .86, 1.5, .08, trim); box(cx, 4.75, -16.1, .66, 1.3, .08, lit, { flat: true }); box(cx, 4.75, -16.05, .05, 1.3, .05, trim); box(cx, 4.85, -16.05, .66, .05, .05, trim); }
+    for (const cx of [-1.5, 0, 1.5]) { box(cx, 5.7, -15.78, .9, 1.7, .08, trim); box(cx, 5.7, -15.72, .7, 1.5, .08, lit, { flat: true }); box(cx, 5.7, -15.67, .05, 1.5, .05, trim); }
+    const wall = shade('#e6ded3', '#5a5476'), post = shade('#efe8de', '#7a7396');
     for (const side of [-1, 1]) {
-      box(side*1.75, 1.3, -12, .55, 2.6, .55, '#d8cfc4'); box(side*1.75, 2.66, -12, .7, .14, .7, '#efe8de');
+      box(side*1.75, 1.3, -12, .55, 2.6, .55, post); box(side*1.75, 2.66, -12, .7, .14, .7, trim);
       E.draw(E.ball, M.chain(M.T(side*1.75, 2.9, -12), M.S(.17, .17, .17)), '#ffe2a8', { flat: true });
       // museum wall behind the gate
-      box(side*4.6, 1.9, -12.4, 5.2, 3.8, .4, '#e6ded3'); box(side*4.6, 3.9, -12.4, 5.4, .2, .55, '#4a3b45');
+      box(side*4.6, 1.45, -12.4, 5.2, 2.9, .4, wall); box(side*4.6, 2.98, -12.4, 5.4, .16, .55, trim);
+      for (let i = 0; i < 3; i++) { box(side*(2.9 + i*1.7), 1.45, -12.17, 1.3, 1.9, .06, trim); box(side*(2.9 + i*1.7), 1.45, -12.13, 1.14, 1.74, .06, wall); }
+      box(side*7.2, 1.6, -12.4, .5, 3.2, .6, post); E.draw(E.ball, M.chain(M.T(side*7.2, 3.42, -12.4), M.S(.22, .22, .22)), trim);
       // swinging door with bars
       const hinge = M.chain(M.T(side*1.47, 0, -12), M.RY(side*gate*1.75));
       const bar = (x, y, w, h) => E.draw(E.box, M.chain(hinge, M.T(-side*x, y, 0), M.S(w, h, .06)), '#3a2c33');
@@ -899,12 +980,12 @@ const Museum = (() => {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, Math.max(.001, (now - last)/1000)); last = now;
-    if (!inter && $('#choco').hidden) clock += dt;
+    if (!inter && !paused()) clock += dt;
     $('#basket').hidden = !actors.partner.carry;
     $('#petals').hidden = scene !== 'garden';
-    if ($('#choco').hidden) fw.update(dt);
+    if (!paused()) fw.update(dt);
     if (inter) updateInterlude(dt);
-    else if ($('#choco').hidden) {
+    else if (!paused()) {
       for (const w of waits.slice()) if (waits.includes(w) && w.id === story && w.test(dt)) { waits.splice(waits.indexOf(w), 1); w.ok(); }
       if (ride) ride(dt);
       updatePair(dt); step(me, dt); step(other, dt); if (!ride) separate(); sync(now);
@@ -916,7 +997,13 @@ const Museum = (() => {
       G.sky(view, skyTime);
       E.begin(view.vp, null, 1 - .3*Math.min(1, Math.max(0, skyTime - 1)));
       drawGate(); drawActor(actors.host, now); drawActor(actors.partner, now);
-      G.plants(view, skyTime, clock, dt);
+      const lights = drawLanterns(paused() ? 0 : dt);
+      // fireworks and lanterns light up the flowers
+      G.plants(view, skyTime, clock, dt, lights.length ? [.2, .11, .03] : fw.light);
+      // warm light in the palace windows after dark
+      const w = Math.min(1, Math.max(0, skyTime - .6)/1.4)*.3;
+      if (w) for (const [wx, wy, wz] of [[-5.8, 4.75, -15.9], [-4, 4.75, -15.9], [4, 4.75, -15.9], [5.8, 4.75, -15.9], [-1.5, 5.7, -15.5], [0, 5.7, -15.5], [1.5, 5.7, -15.5]]) lights.push([wx, wy, wz, w, w*.66, w*.25, 2.4]);
+      G.glows(view, lights);
     } else {
       E.begin(view.vp, theme.ceil, theme.dim);
       drawRoom(view.eye);
