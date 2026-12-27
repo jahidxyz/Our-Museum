@@ -138,6 +138,16 @@ function Avatar(E) {
       bob = Math.abs(step)*.16; tilt = a.lead ? .04 : .12; lean = 0; sway = 0;
     }
 
+    // watching the sky: her head on his shoulder, an arm behind each other's back
+    let roll = 0, sink = 0;
+    if (a.pose === 'rest') {
+      const k = Math.min(1, a.t*.8), e = k*k*(3 - 2*k), s = a.restSide;
+      const inner = [.5, a.leaner ? .5 : .55, -.2, -.55].map(v => v*e);
+      if (s < 0) [armL, outL, elbL, curlL] = inner; else [armR, outR, elbR, curlR] = inner;
+      if (a.leaner) { roll = -s*.13*e; tilt = -s*.44*e; sink = .035*e; } else { tilt = -s*.1*e; }
+      legL = legR = kneeL = kneeR = 0; bob = 0; sway = 0; lean = 0;
+    }
+
     // she carries her gifts on the arm that is not in his hand; he holds them in the matching arm before that
     const cs = a.who === 'host' ? 1 : -1, dancing = a.pose === 'dance' || a.pose === 'waltz';
     if ((a.carry || a.pose === 'give') && !dancing) {
@@ -162,7 +172,7 @@ function Avatar(E) {
         P(E.ball, at(shin, 0, -.488, .048, .07, .02, .137), '#f2ead8');
       }
     }
-    const body = M.chain(root, M.T(0, .99, 0), M.RX(lean), M.RZ(-sway*.6));
+    const body = M.chain(root, M.T(0, .99 - sink, 0), M.RX(lean), M.RZ(roll - sway*.6));
     P(B.torso, body, top);
     if (f) {
       // the skirt follows the legs so they stay inside it

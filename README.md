@@ -22,7 +22,7 @@ and the gate into the museum, tours the photos, then a kiss and a night-sky endi
 Open your own link and tap **Edit museum**: names, photos (add, replace, reorder, remove), captions and tour words. The partner link stays the same.
 
 ## The visit
-She hugs him, receives a bouquet and a chocolate basket (tap 🧺 to look inside), and tours hand in hand. Kiss, hug, dance, classic dance and short messages work in the garden too. Your own link has **Her visits**; she is told you can see what she does.
+She hugs him, receives a bouquet and a chocolate basket (tap 🧺 to look inside), and watches New Year fireworks with her head on his shoulder, and tours hand in hand. Kiss, hug, dance, classic dance and short messages work in the garden too. Your own link has **Her visits**; she is told you can see what she does.
 
 ## Music
 Upload your own song (MP3/M4A, up to 8 MB) on the create or edit page; it loops during the visit.

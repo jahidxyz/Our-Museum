@@ -245,6 +245,7 @@ const Museum = (() => {
     avatar = avatar || Avatar(E);
     G = G || Garden(E);
     visit = Math.random().toString(36).slice(2, 12); inter = null;
+    fw = fw || Fireworks($('#fireworks'), () => Sound.boom()); stopFireworks();
     $('#her').hidden = !!key; $('#choco').hidden = true; $('#basket').onclick = openBasket; $('#phrases').hidden = true; $('#log').hidden = true;
     $('#load .note').textContent = live && !key ? t('tracked', { host: room.host.name }) : '';
     $('#visits').hidden = !(live && key); $('#visits').onclick = showVisits; $('#log button').onclick = () => $('#log').hidden = true;
@@ -349,8 +350,42 @@ const Museum = (() => {
     return { eye: [x + side, up, z + back], at: [x, 1.15, z - ahead] };
   };
 
+  // ---------- New Year fireworks: our own private celebration ----------
+  let fw;
+  function stopFireworks() { if (fw) fw.stop(); $('#wish').hidden = true; }
+  // turn evening into night and back
+  function dusk(to, secs) {
+    const from = skyTime, T = clock;
+    return until(() => { const k = Math.min(1, (clock - T)/secs); skyTime = from + (to - from)*k; return k === 1; });
+  }
+  async function newYear(h, g) {
+    await line(t('fwAsk', { guest: room.partner.name }), 8, t('fwLook'));
+    const x = (h.x + g.x)/2, z = (h.z + g.z)/2, before = skyTime;
+    const leaner = h.info.gender === 'female' && g.info.gender !== 'female' ? h : g;
+    for (const [a, side] of [[g, 1], [h, -1]]) {
+      Object.assign(a, { x: x + side*.18, z, a: Math.PI, hold: 0, speed: 0, path: [], then: null, leaner: a === leaner });
+      // which of their own sides the other one is on (they face away from us)
+      a.restSide = side; a.pose = 'rest'; a.t = 0;
+    }
+    const T = clock;
+    // from behind them, looking up
+    shot = () => { const k = Math.min(1, (clock - T)/13), an = .16 - .32*k; return { eye: [x + Math.sin(an)*3.3, 1.5, z + Math.cos(an)*3.3], at: [x, 2.35, z - 3] }; };
+    await dusk(2, 2.5);
+    fw.start();
+    await sleep(1.5);
+    $('#wish').textContent = t('newYear', { guest: room.partner.name }); $('#wish').hidden = false;
+    hearts(leaner);
+    await sleep(6); hearts(leaner === g ? h : g);
+    await sleep(6.5);
+    stopFireworks();
+    shot = follow(3.7, 1.1, 2.3);
+    await dusk(before, 2);
+    for (const a of [h, g]) { a.pose = 'idle'; a.t = 0; }
+    pairAt(x, z, Math.PI);
+  }
+
   async function playStory() {
-    endInterlude(); $('#choco').hidden = true; const id = {}; story = id; waits = []; ride = null; unlook(); goal = null; tour = null; pair = null; cancelPair();
+    endInterlude(); stopFireworks(); $('#choco').hidden = true; const id = {}; story = id; waits = []; ride = null; unlook(); goal = null; tour = null; pair = null; cancelPair();
     $('#hud').classList.add('story'); $('#skip').hidden = false; $('#end').hidden = true; $('#say').hidden = true;
     $('#fade').classList.remove('on');
     const h = host(), g = guest(), H = room.host.name, P = room.partner.name;
@@ -402,6 +437,7 @@ const Museum = (() => {
     });
     g.hold = -1; h.hold = 1;
     hearts(h); Sound.chime();
+    await newYear(h, g);
     // 3. the garden tour
     shot = follow(3.7, 1.1, 2.3);
     const legs = [[20, 11, words('leg1', { guest: P }), follow(3.7, 1.1, 2.3), .35],
@@ -471,7 +507,7 @@ const Museum = (() => {
 
   // leave the story and walk around freely in the museum
   function freeRoam() {
-    endInterlude(); story = null; waits = []; ride = null; unlook(); shot = null; scene = 'museum'; G.unwrite();
+    endInterlude(); stopFireworks(); story = null; waits = []; ride = null; unlook(); shot = null; scene = 'museum'; G.unwrite();
     $('#hud').classList.remove('story'); $('#skip').hidden = true; $('#end').hidden = true; $('#say').hidden = true; $('#fade').classList.remove('on');
     $('#tags').querySelectorAll('.bubble').forEach(b => b.remove()); host().bubble = guest().bubble = null;
     place(host(), -.7, 4, Math.PI); place(guest(), .7, 4, Math.PI);
@@ -480,7 +516,7 @@ const Museum = (() => {
   }
 
   function close() {
-    endInterlude(); visit = ''; Sound.waltz(false); story = null; waits = []; ride = null; shot = null; viewing = false; $('#tags').classList.remove('hide');
+    endInterlude(); stopFireworks(); visit = ''; Sound.waltz(false); story = null; waits = []; ride = null; shot = null; viewing = false; $('#tags').classList.remove('hide');
     if (raf) cancelAnimationFrame(raf); raf = null;
     if (es) es.close(); es = null;
     $('#museum').hidden = true; $('#say').hidden = true; Sound.stop();
@@ -608,7 +644,7 @@ const Museum = (() => {
   }
   // two bodies never pass through each other
   function separate() {
-    const h = actors.host, g = actors.partner, tight = p => p === 'hug' || p === 'kiss' || p === 'waltz', close = tight(h.pose) || (pair && tight(pair.act));
+    const h = actors.host, g = actors.partner, tight = p => p === 'hug' || p === 'kiss' || p === 'waltz' || p === 'rest', close = tight(h.pose) || (pair && tight(pair.act));
     const min = close ? .4 : .6;
     let dx = g.x - h.x, dz = g.z - h.z, d = Math.hypot(dx, dz);
     if (d >= min) return;
@@ -866,6 +902,7 @@ const Museum = (() => {
     if (!inter && $('#choco').hidden) clock += dt;
     $('#basket').hidden = !actors.partner.carry;
     $('#petals').hidden = scene !== 'garden';
+    if ($('#choco').hidden) fw.update(dt);
     if (inter) updateInterlude(dt);
     else if ($('#choco').hidden) {
       for (const w of waits.slice()) if (waits.includes(w) && w.id === story && w.test(dt)) { waits.splice(waits.indexOf(w), 1); w.ok(); }
@@ -929,6 +966,15 @@ const Museum = (() => {
       waltz(yes) { if (!on || song || three === yes) return; three = yes; n = 0; clearInterval(timer); timer = setInterval(yes ? beat : tick, yes ? 385 : 480); },
       label() { $('#sound').textContent = t(on ? 'musicOn' : 'musicOff'); },
       toggle() { on ? api.stop() : api.start(); },
+      // a soft far-away boom and crackle
+      boom() {
+        if (!on) return;
+        const len = 1.1, buf = ac.createBuffer(1, ac.sampleRate*len, ac.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) { const s = i/ac.sampleRate; d[i] = (Math.random()*2 - 1)*Math.exp(-s*5) + (Math.random() < .002 ? (1 - s/len)*.8 : 0); }
+        const src = ac.createBufferSource(), low = ac.createBiquadFilter(), vol = ac.createGain();
+        src.buffer = buf; low.type = 'lowpass'; low.frequency.value = 1100; vol.gain.value = song ? .07 : .16;
+        src.connect(low).connect(vol).connect(ac.destination); src.start();
+      },
       chime() { if (on) [523, 659, 784, 1047].forEach((f, i) => tone(f, ac.currentTime + i*.12, 1.4, .06)); }
     };
     return api;

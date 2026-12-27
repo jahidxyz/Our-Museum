@@ -124,3 +124,6 @@ button.ghost,#langs button,#thumbs button{background:#34313f;box-shadow:none}#la
 .drop{display:block}
 #track p{margin:10px 0 6px;font-size:14px;overflow-wrap:anywhere}#track audio{width:100%}#track button{margin-top:8px;width:100%}
 .warn{color:#ffd27a;font-size:14px;margin:10px 0}
+
+#fireworks{position:absolute;left:0;top:0;width:100%;height:66%;pointer-events:none;mix-blend-mode:screen;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+#wish{position:absolute;left:16px;right:74px;top:calc(92px + env(safe-area-inset-top));text-align:center;margin:0;font:italic 30px var(--serif);color:#ffe9b8;text-shadow:0 0 18px #ffb347,0 2px 8px #000;pointer-events:none;animation:rise 1.2s ease-out}
