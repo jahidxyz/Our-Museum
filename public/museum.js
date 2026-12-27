@@ -271,6 +271,7 @@ const Museum = (() => {
     cam = { yaw: 0, pitch: .3, d: 5.2 };
     if (!hooked) { hook(); hooked = true; }
     $('.pct').textContent = t('loaded');
+    Sound.use(room.music && room.music.url);
     Sound.label();
     $('#enter').hidden = false; $('#enter').onclick = enter;
     log('open');
@@ -897,7 +898,7 @@ const Museum = (() => {
 
   // soft generated music, no audio files
   const Sound = (() => {
-    let ac, timer, on = false, n = 0, three = false;
+    let ac, timer, on = false, n = 0, three = false, song = null;
     const notes = [[261.6, 329.6, 392, 493.9], [220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 392]];
     function tone(f, when, len, vol) {
       const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
@@ -911,10 +912,21 @@ const Museum = (() => {
       tone(chord[[3, 2, 1, 2, 3, 1][n % 6]] * 2, ac.currentTime, .9, .04); n++;
     };
     const tick = () => { const chord = notes[(n >> 3) % 4]; tone(chord[[0,1,2,3,2,1,2,1][n % 8]] * 2, ac.currentTime, 1.6, .045); if (n % 8 === 0) tone(chord[0]/2, ac.currentTime, 4, .06); n++; };
+    // the host's own song loops; if it cannot play, the built-in tune takes over
+    const tune = () => { clearInterval(timer); three = false; timer = setInterval(tick, 480); };
+    const play = () => song.play().catch(e => { if (e.name === 'NotAllowedError') { on = false; api.label(); } });
+    document.addEventListener('visibilitychange', () => { if (on && song) document.hidden ? song.pause() : play(); });
     const api = {
-      start() { if (on) return; try { ac = ac || new AudioContext(); ac.resume(); } catch { return; } on = true; timer = setInterval(tick, 480); api.label(); },
-      stop() { on = false; three = false; clearInterval(timer); api.label(); },
-      waltz(yes) { if (!on || three === yes) return; three = yes; n = 0; clearInterval(timer); timer = setInterval(yes ? beat : tick, yes ? 385 : 480); },
+      use(url) {
+        if (song) song.pause();
+        song = url ? new Audio(url) : null;
+        if (!song) return;
+        song.loop = true; song.preload = 'auto';
+        song.onerror = () => { song = null; if (on) tune(); };
+      },
+      start() { if (on) return; try { ac = ac || new AudioContext(); ac.resume(); } catch { return; } on = true; if (song) play(); else tune(); api.label(); },
+      stop() { on = false; three = false; clearInterval(timer); if (song) song.pause(); api.label(); },
+      waltz(yes) { if (!on || song || three === yes) return; three = yes; n = 0; clearInterval(timer); timer = setInterval(yes ? beat : tick, yes ? 385 : 480); },
       label() { $('#sound').textContent = t(on ? 'musicOn' : 'musicOff'); },
       toggle() { on ? api.stop() : api.start(); },
       chime() { if (on) [523, 659, 784, 1047].forEach((f, i) => tone(f, ac.currentTime + i*.12, 1.4, .06)); }

@@ -6,7 +6,7 @@ const openStore = require('./store');
 const ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 let store;
 const PUB = path.join(__dirname, 'public');
-const MAX_BODY = 14 * 1024 * 1024, MAX_PHOTOS = 12;
+const MAX_BODY = 26 * 1024 * 1024, MAX_PHOTOS = 12, MAX_MUSIC = 8 * 1024 * 1024;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 const live = new Map();      // roomId -> Set of {res, who}
@@ -31,6 +31,18 @@ const LINES = { leg1: 140, leg2: 140, leg3: 140, welcome: 140, after: 80, love: 
 
 const EVENTS = ['open', 'enter', 'stop', 'zoom', 'act', 'say', 'next', 'skip', 'again', 'stay', 'sound', 'back', 'end', 'leave', 'return', 'basket', 'choco'];
 
+// which kind of sound file this really is, from its first bytes
+function audioType(b) {
+  const at = (i, s) => b.toString('latin1', i, i + s.length) === s;
+  if (at(0, 'ID3')) return 'audio/mpeg';
+  if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return 'audio/aac';
+  if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return 'audio/mpeg';
+  if (at(4, 'ftyp')) return 'audio/mp4';
+  if (at(0, 'OggS')) return 'audio/ogg';
+  if (at(0, 'RIFF') && at(8, 'WAVE')) return 'audio/wav';
+  return null;
+}
+
 // check what the browser sent; `old` is the room being edited
 function parse(b, old) {
   const have = old ? filesOf(old) : [];
@@ -49,14 +61,26 @@ function parse(b, old) {
   if (!files.length) return { error: 'Add at least one photo.' };
   const lines = {};
   for (const [k, n] of Object.entries(LINES)) { const v = clean(b.lines && b.lines[k], n); if (v) lines[k] = v; }
+  // the song: keep the saved one, take a new one, or (null) go back to the built-in tune
+  const was = old && old.music;
+  let music = null;
+  if (b.music === undefined || (was && b.music && b.music.keep === was.file)) music = was || null;
+  else if (b.music) {
+    const m = /^data:[^,]*;base64,([A-Za-z0-9+/=]+)$/.exec(b.music.data || '');
+    const buf = m && Buffer.from(m[1], 'base64'), type = buf && audioType(buf);
+    if (!type || buf.length > MAX_MUSIC) return { error: 'The music file could not be read.' };
+    added.push([next, buf]); music = { file: next++, type, name: clean(b.music.name, 60) };
+  }
+  const removed = have.filter(n => !files.includes(n));
+  if (was && (!music || music.file !== was.file)) removed.push(was.file);
   const fields = {
     title: clean(b.title, 40), message: clean(b.message, 160),
     theme: ['ruby', 'emerald', 'sapphire', 'ivory'].includes(b.theme) ? b.theme : 'ruby',
     lang: b.lang === 'ru' ? 'ru' : 'en',
     host: person(b.host), partner: person(b.partner),
-    captions, files, next, lines
+    captions, files, next, lines, music
   };
-  return { fields, added, removed: have.filter(n => !files.includes(n)) };
+  return { fields, added, removed };
 }
 
 async function createRoom(req, res) {
@@ -70,7 +94,7 @@ async function createRoom(req, res) {
   try { await store.save({ id, key, created: now, ...fields }, added); }
   catch (e) { console.error('save failed:', e.message); return send(res, 500, { error: 'Could not save. Try again.' }); }
   recent.push(now); hits.set(ip, recent);
-  send(res, 201, { id, key });
+  send(res, 201, { id, key, music: !!fields.music });
 }
 
 // only the person holding the private link may change a museum
@@ -79,7 +103,7 @@ async function updateRoom(req, res, room) {
   if (error) return send(res, 400, { error });
   try { await store.update({ ...room, ...fields, updated: Date.now() }, added, removed); }
   catch (e) { console.error('update failed:', e.message); return send(res, 500, { error: 'Could not save. Try again.' }); }
-  send(res, 200, { id: room.id });
+  send(res, 200, { id: room.id, music: !!fields.music });
 }
 
 function broadcast(id, from, data) {
@@ -100,7 +124,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/rooms' && req.method === 'POST') return await createRoom(req, res);
 
-    const m = /^\/api\/rooms\/([\w-]{8}|[\w-]{12})(?:\/(photo|live|log)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
+    const m = /^\/api\/rooms\/([\w-]{8}|[\w-]{12})(?:\/(photo|music|live|log)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
     if (m) {
       const [, id, kind, n] = m, room = await store.room(id);
       if (!room) return send(res, 404, { error: 'This museum was not found.' });
@@ -110,13 +134,30 @@ const server = http.createServer(async (req, res) => {
           return await updateRoom(req, res, room);
         }
         const { key, files, next, ...pub } = room, ids = filesOf(room);
-        return send(res, 200, { ...pub, photos: room.captions.map((c, i) => ({ id: ids[i], url: `/api/rooms/${id}/photo/${ids[i]}`, caption: c })) });
+        const music = room.music ? { id: room.music.file, name: room.music.name, url: `/api/rooms/${id}/music/${room.music.file}` } : null;
+        return send(res, 200, { ...pub, music, photos: room.captions.map((c, i) => ({ id: ids[i], url: `/api/rooms/${id}/photo/${ids[i]}`, caption: c })) });
       }
       if (kind === 'photo') {
         const jpg = await store.photo(id, Number(n));
         if (!jpg) return send(res, 404, { error: 'No photo' });
         res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' });
         return res.end(jpg);
+      }
+      if (kind === 'music') {
+        const song = room.music && room.music.file === Number(n) && await store.photo(id, Number(n));
+        if (!song) return send(res, 404, { error: 'No music' });
+        const head = { 'content-type': room.music.type, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable' };
+        // phones (iPhones especially) ask for the song piece by piece
+        const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+        if (r && (r[1] || r[2])) {
+          const from = r[1] ? Number(r[1]) : Math.max(0, song.length - Number(r[2]));
+          const to = r[1] && r[2] ? Math.min(Number(r[2]), song.length - 1) : song.length - 1;
+          if (from > to) { res.writeHead(416, { 'content-range': `bytes */${song.length}` }); return res.end(); }
+          res.writeHead(206, { ...head, 'content-range': `bytes ${from}-${to}/${song.length}`, 'content-length': to - from + 1 });
+          return res.end(song.subarray(from, to + 1));
+        }
+        res.writeHead(200, { ...head, 'content-length': song.length });
+        return res.end(song);
       }
       // what the partner did; only the host's key can read it
       if (kind === 'log') {

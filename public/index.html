@@ -27,6 +27,12 @@
       <ul id="thumbs"></ul>
     </section>
     <section>
+      <h2 data-t="musicSec"></h2>
+      <p class="hint" data-t="musicHint"></p>
+      <label class="drop"><span data-t="addMusic"></span><input id="song" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav" hidden></label>
+      <div id="track" hidden><p></p><audio controls loop preload="metadata"></audio><button type="button" class="ghost" data-t="removeMusic"></button></div>
+    </section>
+    <section>
       <h2 data-t="wordsSec"></h2>
       <p class="hint" data-t="wordsHint"></p>
       <div id="lines"></div>
@@ -38,11 +44,13 @@
   <div id="saved" hidden>
     <h2 data-t="savedTitle"></h2>
     <p data-t="savedText"></p>
+    <p class="warn" data-t="musicNotSaved" hidden></p>
     <button type="button" id="view" data-t="view"></button>
   </div>
   <input id="swap" type="file" accept="image/*" hidden>
   <div id="done" hidden>
     <h2 data-t="ready"></h2>
+    <p class="warn" data-t="musicNotSaved" hidden></p>
     <p data-t="send"></p>
     <input id="plink" readonly><button data-copy="plink" data-t="copyPartner"></button>
     <p data-t="keep"></p>

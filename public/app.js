@@ -3,6 +3,7 @@
   const $ = s => document.querySelector(s), form = $('#form'), photos = [];
   const WORDS = ['leg1', 'leg2', 'leg3', 'after', 'welcome', 'love', 'forYou'];
   let editing = null;   // { id, key } when changing a saved museum
+  let track = null;     // the uploaded song: { data, name } when new, { id, url, name } when saved
   const API = (window.API || '').replace(/\/+$/, '');
   const person = (who, label, name, gender, color) => `<h2 data-t="${label}"></h2>
     <div class="row"><label><span data-t="name"></span><input name="${who}_name" maxlength="20" required data-ph="${name}"></label>
@@ -58,6 +59,23 @@
       return li;
     }));
   }
+  const audio = $('#track audio');
+  function showTrack() {
+    $('#track').hidden = !track;
+    $('#track p').textContent = track ? '🎵 ' + track.name : '';
+    if (track) audio.src = track.data || track.url; else { audio.pause(); audio.removeAttribute('src'); }
+  }
+  $('#song').onchange = e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) return fail(new Error(t('bigMusic')));
+    const reader = new FileReader();
+    reader.onload = () => { track = { data: reader.result, name: file.name.slice(0, 60) }; $('#err').textContent = ''; showTrack(); };
+    reader.onerror = () => fail(new Error(t('badFile', { file: file.name })));
+    reader.readAsDataURL(file);
+  };
+  audio.onerror = () => { if (track && track.data) { track = null; showTrack(); fail(new Error(t('badMusic'))); } };
+  $('#track button').onclick = () => { track = null; showTrack(); };
   let swapping = null;
   $('#swap').onchange = async e => {
     const file = e.target.files[0], p = swapping; e.target.value = '';
@@ -78,23 +96,25 @@
   const show = () => { $('#create').hidden = false; setUI(ui); };
   $('#preview').onclick = () => {
     if (needPhoto()) return;
-    $('#create').hidden = true;
-    Museum.open({ ...data(), photos: photos.map(p => ({ url: p.data, caption: p.caption })) }, { onClose: show }).catch(x => { Museum.close(); show(); fail(x); });
+    $('#create').hidden = true; audio.pause();
+    Museum.open({ ...data(), music: track && { url: track.data || track.url }, photos: photos.map(p => ({ url: p.data, caption: p.caption })) }, { onClose: show }).catch(x => { Museum.close(); show(); fail(x); });
   };
   form.onsubmit = async e => {
     e.preventDefault();
     if (needPhoto()) return;
     if (window.DEMO) return fail(new Error(t('demo')));
-    $('#make').disabled = true; $('#make').textContent = t('uploading');
+    $('#make').disabled = true; $('#make').textContent = t('uploading'); audio.pause();
     try {
       const path = editing ? `/api/rooms/${editing.id}?key=${encodeURIComponent(editing.key)}` : '/api/rooms';
       // photos already saved are only referred to, not uploaded again
       const sent = photos.map(p => p.id !== undefined ? { keep: p.id, caption: p.caption } : { data: p.data, caption: p.caption });
-      const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data(), photos: sent }) })
+      const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data(), photos: sent, music: track ? (track.data ? { data: track.data, name: track.name } : { keep: track.id, name: track.name }) : null }) })
         .catch(() => { throw new Error(t('offline')); });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(t(res.status === 429 ? 'tooMany' : 'uploadFail'));
       try { localStorage.setItem('lang', ui); } catch {}
+      // a server that has not updated yet would save everything except the song
+      if (track && !out.music) document.querySelectorAll('.warn').forEach(w => w.hidden = false);
       if (editing) { form.hidden = true; $('#saved').hidden = false; }
       else {
         $('#plink').value = `${location.origin}/${out.id}`;
@@ -114,6 +134,7 @@
     for (const name of ['lang', 'title', 'message', 'theme']) set(name, room[name]);
     for (const who of ['host', 'partner']) for (const k of ['name', 'title', 'gender', 'color']) set(`${who}_${k}`, room[who][k]);
     for (const w of WORDS) set('line_' + w, room.lines && room.lines[w]);
+    track = room.music ? { id: room.music.id, name: room.music.name, url: room.music.url } : null; showTrack();
     photos.length = 0; photos.push(...room.photos.map(p => ({ id: p.id, data: p.url, caption: p.caption })));
     $('#make').dataset.t = 'save'; $('[data-t=photosHint]').dataset.t = 'swap';
     show(); setUI(lang);
@@ -139,6 +160,7 @@
       let own = hash.get('lang');
       try { own = own || localStorage.getItem('lang'); } catch {}
       for (const p of room.photos) p.url = API + p.url;
+      if (room.music) room.music.url = API + room.music.url;
       // the host may keep their own language; the partner gets the one the host chose
       const lang = (key && STRINGS[own] && own) || room.lang;
       await Museum.open(room, { key, lang, onEdit: key ? () => edit(room, key, lang) : null });

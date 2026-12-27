@@ -24,6 +24,9 @@ Open your own link and tap **Edit museum**: names, photos (add, replace, reorder
 ## The visit
 She hugs him, receives a bouquet and a chocolate basket (tap 🧺 to look inside), and tours hand in hand. Kiss, hug, dance, classic dance and short messages work in the garden too. Your own link has **Her visits**; she is told you can see what she does.
 
+## Music
+Upload your own song (MP3/M4A, up to 8 MB) on the create or edit page; it loops during the visit.
+
 ## Links
 - Partner link: `/m/<id>`
 - Your own link: `/m/<id>#me=<key>` (walk in as the host; live together with your partner)

@@ -121,3 +121,6 @@ button.ghost,#langs button,#thumbs button{background:#34313f;box-shadow:none}#la
 #choco .list button{background:linear-gradient(#fffaf0,#f7e6c9);border:1px solid var(--gold);color:#2a1a12}
 #zoom img{border:6px solid var(--gold);outline:2px solid #7a5a22;box-shadow:0 0 40px #d9b76a40}
 #log{background:linear-gradient(#2a1a30,#1b1622)}
+.drop{display:block}
+#track p{margin:10px 0 6px;font-size:14px;overflow-wrap:anywhere}#track audio{width:100%}#track button{margin-top:8px;width:100%}
+.warn{color:#ffd27a;font-size:14px;margin:10px 0}
