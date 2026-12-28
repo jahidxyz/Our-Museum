@@ -30,6 +30,9 @@ Upload your own song (MP3/M4A, up to 8 MB) on the create or edit page; it loops 
 ## The story
 Five chapters: garden, New Year fireworks, museum, a sealed love letter, and a wish with sky lanterns. The letter and the "together since" date are set on the create or edit page.
 
+## Picture
+`erosion.js` (erosion noise for mountains, ground and stone), `sky.js` (atmospheric scattering, volumetric clouds), `garden.js` (lake waves), `gl.js` (PBR materials, anime shading for the couple), `post.js` (motion blur, bloom, colour grading; lowers resolution by itself on slow phones).
+
 ## Links
 - Partner link: `/m/<id>`
 - Your own link: `/m/<id>#me=<key>` (walk in as the host; live together with your partner)

@@ -8,7 +8,7 @@ const Museum = (() => {
                    ivory:    { wall: '#e8dcc0', deep: '#cbbb94', panel: '#f4eee0', marble: '#f6f1e6', tile: '#b9a685', carpet: '#8e0f22', dim: 1 } };
   const BENCHES = [{ x: 2.9, z: .5, a: Math.PI/2 }, { x: -2.9, z: .5, a: -Math.PI/2 }];
   const GOLD = '#c9a045', LIGHT = '#efd58b';
-  let G, scene = 'museum', story = null, waits = [], clock = 0, skyTime = 0, gate = 0, shot = null, orbit = 0, signTex;
+  let film, G, scene = 'museum', story = null, waits = [], clock = 0, skyTime = 0, gate = 0, shot = null, orbit = 0, signTex;
   // where photos hang: wall position, facing angle, max width/height
   // in tour order: the grand wall first, then once around the hall
   const SLOTS = [
@@ -244,7 +244,7 @@ const Museum = (() => {
     $('#tags').textContent = '';
     E = E || Engine($('#c'));
     avatar = avatar || Avatar(E);
-    G = G || Garden(E);
+    G = G || Garden(E); film = film || Post(E);
     visit = Math.random().toString(36).slice(2, 12); inter = null;
     fw = fw || Fireworks($('#fireworks'), () => Sound.boom()); stopFireworks();
     $('#her').hidden = !!key; $('#choco').hidden = true; $('#basket').onclick = openBasket; $('#phrases').hidden = true; $('#log').hidden = true;
@@ -766,11 +766,11 @@ const Museum = (() => {
   function box(x, y, z, sx, sy, sz, color, opt, ry = 0) { E.draw(E.box, M.chain(M.T(x, y, z), M.RY(ry), M.S(sx, sy, sz)), color, opt); }
   function plane(x, y, z, ry, w, h, color, opt) { E.draw(E.quad, M.chain(M.T(x, y, z), M.RY(ry), M.S(w, h, 1)), color, opt); }
 
-  const tube = (x, y, z, r, len, color, r1 = 1) => E.draw(E.tube(1, r1), M.chain(M.T(x, y + len, z), M.S(r, len, r)), color);
+  const tube = (x, y, z, r, len, color, r1 = 1, opt) => E.draw(E.tube(1, r1), M.chain(M.T(x, y + len, z), M.S(r, len, r)), color, opt);
   const orb = (x, y, z, r, color, opt) => E.draw(E.ball, M.chain(M.T(x, y, z), M.S(r, r, r)), color, opt);
   function column(x, z) {
     box(x, .12, z, .56, .24, .56, '#e8dcc0'); tube(x, .24, z, .24, .1, GOLD);
-    tube(x, .34, z, .19, H - .84, '#f1e8d6', .88); tube(x, H - .5, z, .25, .14, GOLD, .75);
+    tube(x, .34, z, .19, H - .84, '#f1e8d6', .88, { pbr: [0, .2, .5, .45] }); tube(x, H - .5, z, .25, .14, GOLD, .75);
     box(x, H - .3, z, .54, .12, .54, '#e8dcc0'); box(x, H - .21, z, .62, .06, .62, GOLD);
   }
   function chandelier(X, z, eye) {
@@ -810,16 +810,22 @@ const Museum = (() => {
     }
   }
   function drawRoom(eye) {
-    const flat = { flat: true };
-    E.draw(E.quad, M.chain(M.RX(-Math.PI/2), M.S(W*2, D*2, 1)), '#ffffff', { tex: hall.floor, flat: true });
-    // walls are single sided: skip the ones the camera is behind
-    if (eye[0] > -W) plane(-W, H/2, 0, Math.PI/2, D*2, H, '#ffffff', { tex: hall.side, flat: true });
-    if (eye[0] < W) plane(W, H/2, 0, -Math.PI/2, D*2, H, '#ffffff', { tex: hall.side, flat: true });
-    if (eye[2] > -D) plane(0, H/2, -D, 0, W*2, H, '#ffffff', { tex: hall.end, flat: true });
-    if (eye[2] < D) plane(0, H/2, D, Math.PI, W*2, H, '#ffffff', { tex: hall.end, flat: true });
-    if (eye[1] < H) E.draw(E.quad, M.chain(M.T(0, H, 0), M.RX(Math.PI/2), M.S(W*2, D*2, 1)), '#ffffff', { tex: hall.ceil, flat: true });
-    // columns stand between pictures; skip any that would come between the camera and the view
     const near = (x, z) => Math.hypot(eye[0] - x, eye[2] - z) < 1.6;
+    // reflections first; the polished floor is then laid over them
+    E.mirror = true;
+    for (const a of [actors.host, actors.partner]) drawActor(a, performance.now());
+    for (const z of [-8.3, -2.6, 2.6, 8.3]) for (const x of [-W + .2, W - .2]) if (!near(x, z)) column(x, z);
+    for (const x of [-2.5, 2.5]) column(x, -D + .2);
+    for (const f of frames) if ((eye[0] - f.x)*Math.sin(f.a) + (eye[2] - f.z)*Math.cos(f.a) > 0) picture(f);
+    E.mirror = false;
+    E.draw(E.quad, M.chain(M.RX(-Math.PI/2), M.S(W*2, D*2, 1)), '#ffffff', { tex: hall.floor, pbr: [0, .16, .22, .24], rug: [1.05, -D + 1.6], blend: true });
+    // walls are single sided: skip the ones the camera is behind
+    if (eye[0] > -W) plane(-W, H/2, 0, Math.PI/2, D*2, H, '#ffffff', { tex: hall.side, pbr: [0, .55, .2, .3] });
+    if (eye[0] < W) plane(W, H/2, 0, -Math.PI/2, D*2, H, '#ffffff', { tex: hall.side, pbr: [0, .55, .2, .3] });
+    if (eye[2] > -D) plane(0, H/2, -D, 0, W*2, H, '#ffffff', { tex: hall.end, pbr: [0, .55, .2, .3] });
+    if (eye[2] < D) plane(0, H/2, D, Math.PI, W*2, H, '#ffffff', { tex: hall.end, pbr: [0, .55, .2, .3] });
+    if (eye[1] < H) E.draw(E.quad, M.chain(M.T(0, H, 0), M.RX(Math.PI/2), M.S(W*2, D*2, 1)), '#ffffff', { tex: hall.ceil, pbr: [0, .7, .15, .3] });
+    // columns stand between pictures; skip any that would come between the camera and the view
     for (const z of [-8.3, -2.6, 2.6, 8.3]) for (const x of [-W + .2, W - .2]) if (!near(x, z)) column(x, z);
     for (const x of [-2.5, 2.5]) if (!near(x, -D + .2)) column(x, -D + .2);
     for (const b of BENCHES) {
@@ -842,11 +848,6 @@ const Museum = (() => {
   function drawGate() {
     const k = Math.min(1, Math.max(0, skyTime - 1)), s = Math.min(1, skyTime);
     const shade = (day, night) => '#' + [1, 3, 5].map(i => Math.round(parseInt(day.slice(i, i+2), 16)*(1-k) + parseInt(night.slice(i, i+2), 16)*k).toString(16).padStart(2, '0')).join('');
-    E.draw(E.quad, M.chain(M.T(0, -.01, 0), M.RX(-Math.PI/2), M.S(160, 160, 1)), shade('#3c5a26', '#141f33'), { flat: true });
-    for (let z = -12; z < 34; z += .5) {
-      const a = Math.atan2(pathX(z + .5) - pathX(z), .5);
-      E.draw(E.quad, M.chain(M.T(pathX(z + .25), .004 + (z % 1 ? .001 : 0), z + .25), M.RY(a), M.RX(-Math.PI/2), M.S(1.7, .62, 1)), shade(s > .7 ? '#a9795f' : '#c49a74', '#3a3a55'), { flat: true });
-    }
     // the palace: steps of cornice, columns, tall windows that light up at dusk, a gilded dome
     const stone = shade('#efe3d2', '#6a6488'), trim = shade('#fff6e6', '#8a82a6'), roof = shade('#6d4a5c', '#2c2440'), lit = shade(s > .5 ? '#ffd58a' : '#8fa3b8', '#ffcf7a');
     box(0, 3, -17, 14, 6, 1.6, stone); box(0, 6.08, -17, 14.5, .26, 2, trim); box(0, 6.4, -17, 14, .4, 1.6, roof);
@@ -910,7 +911,7 @@ const Museum = (() => {
     const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
     const V = [r[0],u[0],-fw[0],0, r[1],u[1],-fw[1],0, r[2],u[2],-fw[2],0, -dot(r,eye), -dot(u,eye), dot(fw,eye), 1];
     const asp = $('#c').clientWidth / $('#c').clientHeight, fov = tall ? 1.1 : .85;
-    view = { eye, f: fw, r, u, asp, tan: Math.tan(fov/2), vp: M.mul(M.persp(fov, asp, .1, 150), V) };
+    view = { eye, f: fw, r, u, asp, tan: Math.tan(fov/2), vp: M.mul(M.persp(fov, asp, .1, 240), V) };
   }
   function project(x, y, z) {
     const m = view.vp, w = m[3]*x + m[7]*y + m[11]*z + m[15];
@@ -977,9 +978,15 @@ const Museum = (() => {
     document.addEventListener('visibilitychange', () => { if (!$('#museum').hidden) log(document.hidden ? 'leave' : 'return'); });
   }
 
+  // colour grading: golden warmth by day, rose at dusk, silver blue at night, candlelight indoors
+  function grade() {
+    if (scene !== 'garden') return { shade: [.98, .97, 1.0], shine: [1.02, 1.0, .97], sat: 1.02, bloom: .28 };
+    const s = Math.min(1, skyTime), k = Math.min(1, Math.max(0, skyTime - 1)), mix = (a, b, c) => a.map((v, i) => (v + (b[i] - v)*s)*(1 - k) + c[i]*k);
+    return { shade: mix([.98, .97, 1.03], [1.0, .93, 1.05], [.92, .97, 1.13]), shine: mix([1.05, 1.0, .93], [1.07, .98, .93], [1.02, 1.0, 1.0]), sat: mix([1.0], [.95], [1.0])[0], bloom: mix([.35], [.42], [.8])[0] };
+  }
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(.05, Math.max(.001, (now - last)/1000)); last = now;
+    const real = (now - last)/1000, dt = Math.min(.05, Math.max(.001, real)); last = now;
     if (!inter && !paused()) clock += dt;
     $('#basket').hidden = !actors.partner.carry;
     $('#petals').hidden = scene !== 'garden';
@@ -992,23 +999,30 @@ const Museum = (() => {
     }
     orbit *= pts_down ? 1 : .985;
     if (shot) cinematic(dt); else { glide = null; camera(dt); }
+    const [pw, ph] = film.size(real, scene);
     if (scene === 'garden') {
-      E.begin(view.vp, null, 1);
-      G.sky(view, skyTime);
-      E.begin(view.vp, null, 1 - .3*Math.min(1, Math.max(0, skyTime - 1)));
+      const flash = lanterns.length ? [.2, .11, .03] : fw.light, dk = Math.min(1, skyTime), nt = Math.min(1, Math.max(0, skyTime - 1));
+      const blend = (a, b, c) => a.map((v, i) => (v + (b[i] - v)*dk)*(1 - nt) + c[i]*nt);
+      G.prepare(view, skyTime, now/1000, flash, pw, ph); film.start(pw, ph);
+      G.sky(view, skyTime); G.land(view, skyTime, now/1000 % 3600, flash.map(v => v*.6));
+      E.begin(view.vp, null, 1 - .3*nt);
+      E.light({ eye: view.eye, sun: [-.5, .55, .67], sunCol: blend([.62, .5, .34], [.5, .3, .22], [.22, .26, .42]), sky: blend([.5, .46, .52], [.4, .33, .42], [.55, .55, .72]), ground: blend([.3, .26, .19], [.28, .18, .18], [.3, .28, .36]), glow: flash.map(v => v*nt*.5) });
       drawGate(); drawActor(actors.host, now); drawActor(actors.partner, now);
       const lights = drawLanterns(paused() ? 0 : dt);
       // fireworks and lanterns light up the flowers
-      G.plants(view, skyTime, clock, dt, lights.length ? [.2, .11, .03] : fw.light);
+      G.plants(view, skyTime, clock, dt, flash);
       // warm light in the palace windows after dark
       const w = Math.min(1, Math.max(0, skyTime - .6)/1.4)*.3;
       if (w) for (const [wx, wy, wz] of [[-5.8, 4.75, -15.9], [-4, 4.75, -15.9], [4, 4.75, -15.9], [5.8, 4.75, -15.9], [-1.5, 5.7, -15.5], [0, 5.7, -15.5], [1.5, 5.7, -15.5]]) lights.push([wx, wy, wz, w, w*.66, w*.25, 2.4]);
       G.glows(view, lights);
     } else {
+      film.start(pw, ph);
       E.begin(view.vp, theme.ceil, theme.dim);
+      E.light({ eye: view.eye, sun: [.25, .85, .45], sunCol: [.3, .26, .2], sky: [.74, .7, .63], ground: [.6, .54, .48], hall: 1 });
       drawRoom(view.eye);
       drawActor(actors.host, now); drawActor(actors.partner, now);
     }
+    film.finish(view, grade(), dt, now/1000);
     for (const a of Object.values(actors)) {
       const hi = a.pose === 'sit' ? 1.72 : 2.14, p = project(a.x, hi, a.z);
       const place = (el, up) => { el.style.display = p ? '' : 'none'; if (p) el.style.transform = `translate(${p[0]}px,${p[1] - up}px) translate(-50%,-100%)`; };
