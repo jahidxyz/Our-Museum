@@ -144,31 +144,20 @@ const Museum = (() => {
   }
 
   // ---------- her chocolate basket ----------
-  const svg = body => `<svg viewBox="0 0 120 90" aria-hidden="true">${body}</svg>`;
-  const bar = (x, y, w, h, fill, r = 5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
-  const dot = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
-  const CHOCOLATES = [
-    ['kitkat', 'KitKat', svg([0, 1, 2, 3].map(i => bar(14 + i*24, 10, 20, 70, '#7a4526') + bar(18 + i*24, 16, 12, 58, '#93562f')).join('') + bar(10, 40, 100, 4, '#5a301a', 2))],
-    ['kinder', 'Kinder Chocolate', svg([0, 1, 2].map(i => bar(12 + i*34, 8, 28, 74, '#6e3b20') + bar(17 + i*34, 14, 18, 62, '#8a4c29') + [0, 1, 2].map(j => bar(19 + i*34, 18 + j*20, 14, 14, '#a1613a', 3)).join('')).join('') + bar(80, 70, 28, 12, '#fdf3dc', 4))],
-    ['bueno', 'Kinder Bueno', svg([0, 1].map(i => [0, 1, 2, 3].map(j => dot(21 + j*26, 28 + i*34, 15, '#7a4526')).join('') + bar(12, 17 + i*34, 96, 22, '#7a4526', 10) + `<path d="M14 ${24 + i*34} q12 12 26 0 t26 0 t26 0 t16 0" stroke="#e8c9a0" stroke-width="3" fill="none"/>`).join(''))],
-    ['joy', 'Kinder Joy', svg('<ellipse cx="38" cy="46" rx="26" ry="36" fill="#f28c28"/><ellipse cx="38" cy="46" rx="19" ry="28" fill="#fdf3dc"/>' + dot(38, 36, 9, '#8a4c29') + dot(38, 56, 9, '#b9784a') + '<ellipse cx="86" cy="46" rx="26" ry="36" fill="#fff7ee" stroke="#e2d6c4" stroke-width="2"/>' + bar(80, 24, 12, 26, '#f28c28', 6) + bar(83, 46, 6, 26, '#f28c28', 3))],
-    ['ferrero', 'Ferrero Rocher', svg([[34, 40], [84, 40], [59, 56]].map(([x, y]) => `<path d="M${x - 26} ${y + 8} L${x + 26} ${y + 8} L${x + 18} ${y + 28} L${x - 18} ${y + 28}Z" fill="#6b3b1f"/>` + dot(x, y, 24, '#d9a82f') + dot(x - 8, y - 8, 6, '#f7dc7c') + dot(x + 9, y + 3, 3, '#b3841c') + dot(x - 5, y + 10, 3, '#b3841c') + dot(x + 8, y - 11, 3, '#f7dc7c')).join(''))],
-    ['snickers', 'Snickers', svg(bar(8, 22, 104, 48, '#5a2f18', 14) + bar(16, 30, 88, 18, '#d89a3e', 4) + bar(16, 48, 88, 14, '#f3dcae', 4) + [24, 40, 57, 74, 91].map((x, i) => `<ellipse cx="${x}" cy="${38 + i % 2 * 4}" rx="7" ry="5" fill="#f0cd8c"/>`).join(''))],
-    ['dairy', 'Dairy Milk', svg(bar(14, 8, 92, 74, '#6a3418', 6) + [0, 1, 2].map(i => [0, 1].map(j => bar(19 + i*29, 14 + j*33, 24, 28, '#8b4a26', 4)).join('')).join('') + `<path d="M10 56 h100 v24 a6 6 0 0 1-6 6 H16 a6 6 0 0 1-6-6Z" fill="#5b2a86"/>` + bar(10, 62, 100, 5, '#f2d16b', 0))],
-    ['truffle', 'Heart truffles', svg([[36, 44, '#6e3b20'], [84, 44, '#f3e2c4'], [60, 62, '#d8496a']].map(([x, y, c]) => `<path d="M${x} ${y + 20} C${x - 40} ${y - 4} ${x - 16} ${y - 36} ${x} ${y - 12} C${x + 16} ${y - 36} ${x + 40} ${y - 4} ${x} ${y + 20}Z" fill="${c}"/>`).join(''))]
-  ];
+  const CHOCOLATES = [['kitkat', 'KitKat'], ['kinder', 'Kinder Chocolate'], ['bueno', 'Kinder Bueno'], ['joy', 'Kinder Joy'], ['ferrero', 'Ferrero Rocher'], ['snickers', 'Snickers'], ['dairy', 'Dairy Milk'], ['truffle', '']];
   function openBasket() {
-    const box = $('#choco'), list = $('#choco .list'), label = (id, name) => id === 'truffle' ? t('truffleName') : name;
-    $('#phrases').hidden = true; $('#choco .big').hidden = true; box.hidden = false; log('basket');
-    list.innerHTML = CHOCOLATES.map(([id, name, art]) => `<button data-choco="${id}">${art}<b>${label(id, name)}</b><small>${t('ch_' + id)}</small></button>`).join('');
-    list.onclick = e => {
-      const b = e.target.closest('[data-choco]'); if (!b) return;
-      const [id, name, art] = CHOCOLATES.find(c => c[0] === b.dataset.choco);
-      log('choco', id); Sound.chime();
-      $('#choco .big').hidden = false;
-      $('#choco .big').innerHTML = `${art}<h3>${label(id, name)}</h3><p>${t('yum', { host: room.host.name })}</p>`;
-    };
-    $('#choco .big').onclick = () => $('#choco .big').hidden = true;
+    const box = $('#choco'), list = $('#choco .list'), big = $('#choco .big');
+    $('#phrases').hidden = true; big.hidden = true; box.hidden = false; log('basket');
+    const own = (room.chocs || []).map((c, i) => ({ id: 'own' + (i + 1), src: c.url, name: c.caption, about: '' }));
+    const all = [...own, ...CHOCOLATES.map(([id, name]) => ({ id, src: `/choco/${id}.webp`, name: name || t('truffleName'), about: t('ch_' + id) }))];
+    const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+    const pic = c => { const i = new Image(); i.src = c.src; i.alt = c.name; i.loading = 'lazy'; return i; };
+    list.replaceChildren(...all.map(c => {
+      const b = el('button'); b.append(pic(c), el('b', c.name), el('small', c.about));
+      b.onclick = () => { log('choco', c.id); Sound.chime(); big.replaceChildren(pic(c), el('h3', c.name), el('p', t('yum', { host: room.host.name }))); big.hidden = false; };
+      return b;
+    }));
+    list.scrollTop = 0; big.onclick = () => big.hidden = true;
     $('#choco .close').onclick = () => box.hidden = true;
   }
 
@@ -243,7 +232,7 @@ const Museum = (() => {
     $('.pct').textContent = t('preparing'); $('.bar i').style.width = '0';
     $('#tags').textContent = '';
     E = E || Engine($('#c'));
-    avatar = avatar || Avatar(E);
+    avatar = avatar || Avatar(E, Gifts(E));
     G = G || Garden(E); film = film || Post(E);
     visit = Math.random().toString(36).slice(2, 12); inter = null;
     fw = fw || Fireworks($('#fireworks'), () => Sound.boom()); stopFireworks();
@@ -405,7 +394,7 @@ const Museum = (() => {
     lanterns = lanterns.filter(l => l.y < 24);
     return lights;
   }
-  function clearScenes() { $('#chapter').hidden = true; $('#hud').classList.remove('titled'); $('#letter').hidden = true; lanterns = []; }
+  function clearScenes() { $('#hud').classList.remove('ended'); $('#chapter').hidden = true; $('#hud').classList.remove('titled'); $('#letter').hidden = true; lanterns = []; }
 
   // ---------- New Year fireworks: our own private celebration ----------
   let fw;
@@ -482,9 +471,16 @@ const Museum = (() => {
     await sleep(3.2); hearts(g);
     await meet(.74); pose('idle');
     await line(t('gift', { guest: P }), 7, t('accept'));
-    pose('give'); await sleep(1.4);
-    h.carry = false; g.carry = true; Sound.chime(); hearts(g);
-    await sleep(1); pose('idle');
+    // first the flowers: he holds them out, she takes them with both hands and breathes them in
+    shot = () => ({ eye: [mx + 2.15, 1.6, mz + .6], at: [mx, 1.14, mz] });
+    pose('give'); h.offer = g.offer = 'flowers'; await sleep(1.7);
+    h.carry = 'basket'; g.carry = 'flowers'; Sound.chime(); hearts(g);
+    await sleep(1.5); g.pose = 'smell'; g.t = 0; h.pose = 'idle'; await sleep(2.6);
+    // then the basket, over her arm
+    pose('give'); h.offer = g.offer = 'basket'; await sleep(1.6);
+    h.carry = false; g.carry = true; Sound.chime(); hearts(h);
+    await sleep(1.5); h.offer = g.offer = null; pose('idle');
+    shot = () => ({ eye: [mx + 2.7, 1.75, mz + .7], at: [mx, 1.12, mz] });
     await line(t('gifted'), 9, t('takeHand'));
     await meet(start);
     // the host steps round to the guest's side, staying an arm's length away
@@ -571,7 +567,7 @@ const Museum = (() => {
     await sleep(9);
     $('#end h2').textContent = t('end');
     $('#end p').textContent = `${H} ♥ ${P}` + (togetherLine() ? '\n' + togetherLine() : '');
-    $('#end').hidden = false; log('end');
+    $('#end').hidden = false; $('#hud').classList.add('ended'); log('end');
   }
 
   // leave the story and walk around freely in the museum
@@ -988,7 +984,7 @@ const Museum = (() => {
     raf = requestAnimationFrame(frame);
     const real = (now - last)/1000, dt = Math.min(.05, Math.max(.001, real)); last = now;
     if (!inter && !paused()) clock += dt;
-    $('#basket').hidden = !actors.partner.carry;
+    $('#basket').hidden = !actors.partner.carry || actors.partner.carry === 'flowers';
     $('#petals').hidden = scene !== 'garden';
     if (!paused()) fw.update(dt);
     if (inter) updateInterlude(dt);

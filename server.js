@@ -6,9 +6,9 @@ const openStore = require('./store');
 const ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 let store;
 const PUB = path.join(__dirname, 'public');
-const MAX_BODY = 26 * 1024 * 1024, MAX_PHOTOS = 12, MAX_MUSIC = 8 * 1024 * 1024;
+const MAX_BODY = 26 * 1024 * 1024, MAX_PHOTOS = 12, MAX_CHOCS = 8, MAX_MUSIC = 8 * 1024 * 1024;
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
 const live = new Map();      // roomId -> Set of {res, who}
 const hits = new Map();      // ip -> timestamps (simple create limit)
 
@@ -49,17 +49,25 @@ function audioType(b) {
 function parse(b, old) {
   const have = old ? filesOf(old) : [];
   let next = old ? old.next || have.length : 0;
-  const files = [], captions = [], added = [];
-  for (const p of (Array.isArray(b.photos) ? b.photos.slice(0, MAX_PHOTOS) : [])) {
-    if (old && p && have.includes(p.keep) && !files.includes(p.keep)) files.push(p.keep);
-    else {
-      const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(p && p.data || '');
-      const buf = m && Buffer.from(m[1], 'base64');
-      if (!buf || buf[0] !== 0xff || buf[1] !== 0xd8) return { error: 'One of the photos could not be read.' };
-      added.push([next, buf]); files.push(next++);
+  const added = [], oldChocs = old && old.chocs || [];
+  // pictures already saved are kept by number, new ones get the next numbers
+  const pictures = (list, max, mine, size) => {
+    const out = [];
+    for (const p of (Array.isArray(list) ? list.slice(0, max) : [])) {
+      let n;
+      if (p && mine.includes(p.keep) && !out.some(q => q.file === p.keep)) n = p.keep;
+      else {
+        const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(p && p.data || ''), buf = m && Buffer.from(m[1], 'base64');
+        if (!buf || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+        n = next++; added.push([n, buf]);
+      }
+      out.push({ file: n, caption: clean(p.caption, size) });
     }
-    captions.push(clean(p.caption, 60));
-  }
+    return out;
+  };
+  const shown = pictures(b.photos, MAX_PHOTOS, have, 60), chocs = b.chocs === undefined ? oldChocs : pictures(b.chocs, MAX_CHOCS, oldChocs.map(c => c.file), 40);
+  if (!shown || !chocs) return { error: 'One of the photos could not be read.' };
+  const files = shown.map(p => p.file), captions = shown.map(p => p.caption);
   if (!files.length) return { error: 'Add at least one photo.' };
   const lines = {};
   for (const [k, n] of Object.entries(LINES)) { const v = clean(b.lines && b.lines[k], n); if (v) lines[k] = v; }
@@ -73,14 +81,14 @@ function parse(b, old) {
     if (!type || buf.length > MAX_MUSIC) return { error: 'The music file could not be read.' };
     added.push([next, buf]); music = { file: next++, type, name: clean(b.music.name, 60) };
   }
-  const removed = have.filter(n => !files.includes(n));
+  const removed = [...have.filter(n => !files.includes(n)), ...oldChocs.map(c => c.file).filter(n => !chocs.some(c => c.file === n))];
   if (was && (!music || music.file !== was.file)) removed.push(was.file);
   const fields = {
     title: clean(b.title, 40), message: clean(b.message, 160),
     theme: ['ruby', 'emerald', 'sapphire', 'ivory'].includes(b.theme) ? b.theme : 'ruby',
     lang: b.lang === 'ru' ? 'ru' : 'en',
     host: person(b.host), partner: person(b.partner),
-    captions, files, next, lines, music, letter: letter(b.letter), since: day(b.since)
+    captions, files, chocs, next, lines, music, letter: letter(b.letter), since: day(b.since)
   };
   return { fields, added, removed };
 }
@@ -137,7 +145,7 @@ const server = http.createServer(async (req, res) => {
         }
         const { key, files, next, ...pub } = room, ids = filesOf(room);
         const music = room.music ? { id: room.music.file, name: room.music.name, url: `/api/rooms/${id}/music/${room.music.file}` } : null;
-        return send(res, 200, { ...pub, music, photos: room.captions.map((c, i) => ({ id: ids[i], url: `/api/rooms/${id}/photo/${ids[i]}`, caption: c })) });
+        return send(res, 200, { ...pub, music, chocs: (room.chocs || []).map(c => ({ id: c.file, url: `/api/rooms/${id}/photo/${c.file}`, caption: c.caption })), photos: room.captions.map((c, i) => ({ id: ids[i], url: `/api/rooms/${id}/photo/${ids[i]}`, caption: c })) });
       }
       if (kind === 'photo') {
         const jpg = await store.photo(id, Number(n));

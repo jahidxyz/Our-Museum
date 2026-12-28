@@ -1,5 +1,5 @@
 // Anime-style characters: tall figure, shaped body, painted face, styled hair, cel shading.
-function Avatar(E) {
+function Avatar(E, gifts) {
   // surface of revolution through rings [y, rx, rz, zShift], listed top to bottom
   function lathe(rings, seg = 20) {
     const spline = (a, b, c, d, t) => .5*(2*b + (c - a)*t + (2*a - 5*b + 4*c - d)*t*t + (3*b - a - 3*c + d)*t*t*t);
@@ -295,6 +295,33 @@ function Avatar(E) {
   });
   const lace = once('lace', () => { const [c, g] = canvas(1024, 512); g.fillStyle = '#fff6ee'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#e9cfc8'; for (let x = 0; x < 1024; x += 16) { g.beginPath(); g.arc(x + 8, 496, 4, 0, 7); g.fill(); } return E.texture(c, true); });
 
+  // shoulder and elbow angles that bring the hand to a point (seen from the body: x to the side, y up, z forward)
+  function armTo(B, sx, [x, y, z]) {
+    const up = .29, low = .275, tx = x - sx*B.shoulder, ty = y - .47, down = Math.hypot(tx, ty), L = Math.min(up + low - .004, Math.hypot(down, z));
+    const e = -Math.acos(Math.max(-1, Math.min(1, (L*L - up*up - low*low)/(2*up*low)))), vy = -up - low*Math.cos(e), vz = -low*Math.sin(e);
+    return [Math.atan2(z, -down) - Math.atan2(vz, vy), sx*Math.atan2(tx, -ty), e];
+  }
+  // the gifts remember where they are, so they pass from hand to hand and swing a little instead of jumping
+  const thing = { flowers: {}, basket: {} }, ease = t => { t = clamp(t); return t*t*(3 - 2*t); };
+  function hold(a, now, fist, arm, k) {
+    const has = q => a.carry === true || a.carry === q, side = [Math.cos(a.a)*k, 0, -Math.sin(a.a)*k], ahead = [Math.sin(a.a), 0, Math.cos(a.a)];
+    const two = a.pose === 'smell' || (a.pose === 'give' && a.offer === 'flowers'), byHandle = a.pose === 'give' && a.offer === 'basket' && a.who === 'host', out = {};
+    const want = { flowers: { p: fist, r: [a.pose === 'smell' ? -.05 : two ? .30 : .12, -k*(two ? .05 : .2)] }, basket: { p: byHandle ? fist : arm.map((v, i) => v + side[i]*.035 - (i === 1 ? .03 : 0)), r: [0, 0] } };
+    for (const q of ['flowers', 'basket']) {
+      if (!has(q)) continue;
+      const g = thing[q], w = want[q];
+      if (!g.p || now - g.at > 400 || Math.hypot(g.p[0] - w.p[0], g.p[2] - w.p[2]) > 2) Object.assign(g, { p: w.p, r: w.r, who: a.who, k: 1, sw: [0, 0], at: now, a: a.a });
+      if (g.who !== a.who) Object.assign(g, { who: a.who, k: 0, from: g.p, r0: g.r, a0: g.a });
+      const dt = Math.min(.05, (now - g.at)/1000), old = g.p; g.at = now; g.k = Math.min(1, g.k + dt/1.0);
+      const c = ease(g.k), m = q === 'flowers' ? ease(g.k/.3) : c, turn = Math.atan2(Math.sin(a.a - (g.a0 || 0)), Math.cos(a.a - (g.a0 || 0)));
+      if (g.k < 1) { g.p = w.p.map((v, i) => g.from[i] + (v - g.from[i])*m); g.a = g.a0 + turn*c; g.r = w.r.map((v, i) => g.r0[i] + (v - g.r0[i])*c); } else { g.p = w.p; g.r = w.r; g.a = a.a; }
+      if (dt) { const mv = g.p.map((v, i) => (v - old[i])/dt), dot = d => mv[0]*d[0] + mv[2]*d[2]; [dot(ahead), dot(side)*k].forEach((v, i) => g.sw[i] += (Math.max(-.16, Math.min(.16, v*.1)) - g.sw[i])*Math.min(1, dt*5)); }
+      const b = q === 'basket' ? 1 : .15;
+      out[q] = M.chain(M.T(...g.p), M.RY(a.a), M.RX(g.sw[0]*b), M.RZ(-g.sw[1]*b), M.RY(g.a - a.a), M.RX(g.r[0]), M.RZ(g.r[1]));
+    }
+    gifts(out.flowers, out.basket);
+  }
+
   // ---------- posing and drawing ----------
   return function draw(a, now, shadow) {
     const f = a.info.gender === 'female', B = build[f ? 'female' : 'male'];
@@ -347,12 +374,35 @@ function Avatar(E) {
 
     // she carries her gifts on the arm that is not in his hand; he holds them in the matching arm before that
     const cs = a.who === 'host' ? 1 : -1, dancing = a.pose === 'dance' || a.pose === 'waltz';
-    if ((a.carry || a.pose === 'give') && !dancing) {
-      const [sw, o, e] = a.pose === 'give' ? [-.35, .02, -1.1] : a.pose === 'hug' || a.pose === 'kiss' ? [-.45, .68, -.95] : [-.2, .22, -1.35];
+    const size = f ? .965 : 1.01, handing = a.pose === 'give' || a.pose === 'smell';
+    let nodding = 0;
+    if (a.carry && !dancing) {
+      const [sw, o, e] = a.pose === 'hug' || a.pose === 'kiss' ? [-.45, .68, -.95] : [-.2, .34, -1.3];
       if (cs < 0) { armL = sw; outL = o; elbL = e; curlL = 0; } else { armR = sw; outR = o; elbR = e; curlR = 0; }
     }
+    if (handing) {
+      const giver = a.who === 'host', mid = (a.mate ? Math.hypot(a.mate.x - a.x, a.mate.z - a.z) : .74)/2/size, has = q => a.carry === true || a.carry === q;
+      const H = y => y/size - .99, put = (sx, x, y, z) => { const [q, o, e] = armTo(B, sx, [x, H(y), z]); if (sx < 0) { armL = q; outL = o; elbL = e; curlL = 0; } else { armR = q; outR = o; elbR = e; curlR = 0; } };
+      if (a.pose === 'smell') {
+        const q = ease((a.t - .1)/.9)*(1 - ease((a.t - 2)/.6));
+        put(cs, cs*.11, 1.13 + .24*q, .28 - .04*q); put(-cs, -cs*.02, 1.09 + .24*q, .28 - .04*q); nodding = .1 + .2*q;
+      } else if (a.offer === 'flowers') {
+        // the stems pass from his hands to hers in the space between them
+        if (giver) { put(cs, cs*.12, 1.12, has('flowers') ? mid - .03 : mid - .12); nodding = .08; }
+        else { const z = has('flowers') ? .27 : mid - .05; put(cs, cs*.12, 1.17, z); put(-cs, -cs*.01, 1.10, z); nodding = .18; }
+      } else {
+        const mine = has('basket');
+        if (giver) { put(cs, cs*.13, 1.10, mine ? mid - .02 : mid - .14); nodding = .08; }
+        else if (!mine) { put(cs, cs*.22, 1.16, .24); put(-cs, -cs*.02, 1.10, mid - .06); nodding = .2; }
+        else nodding = .12;
+      }
+    }
+    // hands glide between these poses instead of jumping
+    const L = [armL, outL, elbL, armR, outR, elbR, nodding];
+    if (handing) a.soft = now + 900;
+    if (a.soft > now && a.arms) { const k = 1 - Math.exp(-Math.min(.05, Math.max(0, now - a.armsAt)/1000)*7); a.arms = L.map((v, i) => a.arms[i] + (v - a.arms[i])*k); [armL, outL, elbL, armR, outR, elbR, nodding] = a.arms; } else a.arms = L;
+    a.armsAt = now;
 
-    const size = f ? .965 : 1.01;
     const root = M.chain(M.T(a.x, y + bob, a.z), M.RY(a.a + spin), M.RZ(sway*.5), M.S(size, size, size));
     for (const [sx, swing, knee] of [[-1, legL, kneeL], [1, legR, kneeR]]) {
       const thigh = M.chain(root, M.T(sx*B.hip, .99, 0), M.RX(swing));
@@ -403,10 +453,8 @@ function Avatar(E) {
       P(B.upper, arm, f ? skin : top);
       const fore = M.chain(arm, M.T(0, -.29, 0), a.pose === 'wave' && sx > 0 ? M.RZ(elb) : M.chain(M.RZ(-sx*(sx < 0 ? curlL : curlR)), M.RX(elb)));
       if (a.carry && !dancing && sx === cs) {
-        // bouquet upright in the hand, basket hanging from the forearm, both clear of the body
-        const h = M.chain(fore, M.T(0, -.27, 0)), m = M.chain(fore, M.T(0, -.12, 0)), ox = Math.cos(a.a)*sx, oz = -Math.sin(a.a)*sx;
-        bouquet(M.chain(M.T(h[12], h[13], h[14]), M.RY(a.a), M.RZ(-sx*.22), M.RX(.12)));
-        basket(M.chain(M.T(m[12] + ox*.1, m[13], m[14] + oz*.1), M.RY(a.a)));
+        const h = M.chain(fore, M.T(0, -.30, 0)), m = M.chain(fore, M.T(0, -.13, 0));
+        if (!E.mirror) hold(a, now, [h[12], h[13], h[14]], [m[12], m[13], m[14]], sx);
       }
       P(E.ball, at(fore, 0, 0, 0, f ? .028 : .04), f ? skin : top);
       P(B.fore, fore, f ? skin : top);
@@ -417,7 +465,7 @@ function Avatar(E) {
       // hand: palm, four jointed fingers and a thumb
       const holding = a.hold*sx > 0, waving = a.pose === 'wave' && sx > 0, around = a.pose === 'hug' || a.pose === 'kiss' || a.pose === 'waltz';
       const turn = waving ? 0 : holding ? sx*1.15 : -sx*(around ? 1.5 : .6);
-      const bend = waving ? .04 : holding ? .95 : around ? .28 : .22;
+      const grip = a.carry && !dancing && (sx === cs || a.pose === 'smell'), bend = waving ? .04 : grip || holding ? .95 : around ? .28 : .22;
       const side = holding ? -sx : sx, k = f ? 1.04 : 1.22, fine = { line: .003 };
       const hand = M.chain(fore, M.T(0, -.254, 0), M.RY(turn), M.S(k, k, k));
       P(E.ball, at(fore, 0, -.257, 0, f ? .0195 : .025, .024, f ? .0185 : .023), skin, fine);
@@ -434,14 +482,11 @@ function Avatar(E) {
     }
 
     // while dancing the gifts wait on the ground beside them
-    if (a.carry && dancing && a.aside) {
-      basket(M.T(a.aside[0], .19, a.aside[1]));
-      bouquet(M.chain(M.T(a.aside[0] + .2, .11, a.aside[1]), M.RZ(-.3)));
-    }
+    if (a.carry && dancing && a.aside && !E.mirror) { thing.flowers.p = thing.basket.p = null; gifts(M.chain(M.T(a.aside[0] + .24, .11, a.aside[1]), M.RZ(-.3)), M.T(a.aside[0], .263, a.aside[1])); }
 
     // ---------- head ----------
     // for a kiss the taller one bends down and the other lifts their chin, so the lips really meet
-    let nod = 0, reachIn = 0;
+    let nod = nodding, reachIn = 0;
     if (a.pose === 'kiss') {
       const k = Math.min(1, a.t*1.6), mixed = a.mate && (a.mate.info.gender === 'female') !== f;
       [nod, reachIn] = mixed ? (f ? [-.275, .016] : [.27, .04]) : [0, f ? .028 : .016];
@@ -466,40 +511,6 @@ function Avatar(E) {
         P(E.ball, at(m, 0, 0, .006, .0085), '#ffd56b', { ink: false });
       }
     } else P(hairShort, hd, '#ffffff', hair);
-
-    function bouquet(b) {
-      P(E.tube(.085, .016), M.chain(b, M.T(0, .15, 0), M.S(1, .26, 1)), '#f7c6d6');
-      P(E.tube(1, 1), at(b, 0, .012, 0, .034, .03, .034), '#c4233f');
-      for (const q of [-1, 1]) {
-        P(E.ball, M.chain(b, M.T(q*.028, .0, .032), M.RZ(q*.9), M.S(.032, .014, .012)), '#c4233f');
-        P(E.ball, M.chain(b, M.T(q*.082, .165, 0), M.RZ(-q*.8), M.S(.024, .06, .012)), '#4f9a4c');
-      }
-      [[0, .235, 0, '#d81f3f'], [-.05, .2, .02, '#ff7aa2'], [.05, .2, .02, '#fff4f6'], [0, .19, .06, '#d81f3f'], [0, .2, -.055, '#ff7aa2'], [-.045, .205, -.04, '#d81f3f'],
-       [.045, .21, -.035, '#d81f3f'], [-.035, .165, .062, '#fff4f6'], [.042, .165, .058, '#ff7aa2'], [-.07, .16, 0, '#d81f3f'], [.072, .162, -.005, '#ff7aa2']].forEach(([x, y, z, c]) => {
-        P(E.ball, at(b, x, y, z, .033, .027, .033), c);
-        P(E.ball, at(b, x, y + .022, z, .013, .01, .013), shade(c, c === '#fff4f6' ? .9 : .7), { ink: false });
-      });
-    }
-    function basket(b) {
-      for (let i = 0; i <= 12; i++) { const an = i*Math.PI/12; P(E.ball, at(b, Math.cos(an)*.1, -.11 + Math.sin(an)*.11, 0, .014), '#8a5a2b'); }
-      P(E.tube(.11, .08), M.chain(b, M.T(0, -.105, 0), M.S(1, .09, 1)), '#b97c41');
-      P(E.tube(.117, .114), M.chain(b, M.T(0, -.098, 0), M.S(1, .018, 1)), '#7d4f24');
-      P(E.tube(.1, .095), M.chain(b, M.T(0, -.145, 0), M.S(1, .012, 1)), '#8a5a2b', { ink: false });
-      P(E.ball, at(b, 0, -.19, 0, .08, .012, .08), '#8a5a2b');
-      const bar = (x, y, z, rz, w, h, d, c, band) => {
-        const m = M.chain(b, M.T(x, y, z), M.RZ(rz));
-        P(E.box, M.chain(m, M.S(w, h, d)), c);
-        if (band) P(E.box, M.chain(m, M.T(0, h*.12, 0), M.S(w*1.08, h*.26, d*1.12)), band, { ink: false });
-      };
-      bar(-.055, -.072, .035, .3, .036, .12, .02, '#d4202a', '#ffffff');   // wafer bar
-      bar(-.012, -.062, .05, .06, .032, .11, .018, '#ffffff', '#f28c28');  // milk chocolate stick
-      bar(.035, -.064, .04, -.18, .038, .115, .018, '#4a2616', '#c9a045'); // slab
-      bar(.068, -.072, .0, -.42, .032, .11, .018, '#5b2a86', '#f2d16b');
-      bar(-.04, -.068, -.04, .2, .034, .11, .018, '#f6f0e6', '#c4233f');
-      for (const [x, z] of [[.012, -.03], [.052, -.045], [-.078, -.008]]) P(E.ball, at(b, x, -.078, z, .03), '#e9b93b');
-      P(E.ball, at(b, .062, -.07, .05, .028, .038, .028), '#f7f1e6');
-      P(E.tube(1, 1), at(b, .062, -.07, .05, .029, .022, .029), '#f28c28', { ink: false });
-    }
 
     // outline first, in a darker tone of each colour, then the cel-shaded colours
     for (const [mesh, m, color, o] of list) if (!o || o.ink !== false) E.draw(mesh, m, (o && o.edge) || (color === skin ? '#8a4a42' : shade(color, .38)), { ink: (o && o.line) || .005 });

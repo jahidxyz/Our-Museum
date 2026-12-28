@@ -117,7 +117,7 @@ function Engine(canvas) {
     gl.uniform1f(loc.lit, opt.flat || opt.ink > 0 ? 0 : 1);
     const mat = opt.pbr || (!opt.flat && !opt.toon && !(opt.ink > 0) && material(color));
     gl.uniform1f(loc.pbr, mat ? 1 : 0); if (mat) { gl.uniform4f(loc.mat, ...mat); gl.uniform2f(loc.rug, ...(opt.rug || [0, 0])); }
-    gl.uniform1f(loc.keep, api.cutout && (opt.toon || opt.ink > 0) ? 1 : 0);   // the couple are left out of the motion blur
+    gl.uniform1f(loc.keep, api.cutout && (opt.toon || opt.keep || opt.ink > 0) ? 1 : 0);   // the couple are left out of the motion blur
     gl.uniform1f(loc.ow, opt.ink > 0 ? opt.ink : 0); gl.uniform1f(loc.toon, +opt.toon || 0);
     // outlines: only the faces turned away from the camera
     if (opt.ink > 0) { gl.enable(gl.CULL_FACE); gl.cullFace(api.mirror ? gl.FRONT : gl.BACK); } else gl.disable(gl.CULL_FACE);

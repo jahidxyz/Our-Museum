@@ -1,6 +1,6 @@
 // Creator form, and opening a shared link.
 (() => {
-  const $ = s => document.querySelector(s), form = $('#form'), photos = [];
+  const $ = s => document.querySelector(s), form = $('#form'), photos = [], chocs = [];
   const WORDS = ['leg1', 'leg2', 'leg3', 'after', 'welcome', 'love', 'forYou'];
   let editing = null;   // { id, key } when changing a saved museum
   let track = null;     // the uploaded song: { data, name } when new, { id, url, name } when saved
@@ -19,7 +19,7 @@
   }
   let ui = LANG;
   function setUI(lang) {
-    ui = LANG = lang; translate(); list(); examples();
+    ui = LANG = lang; translate(); list(); listChocs(); examples();
     document.title = t('pageTitle');
     document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
   }
@@ -60,6 +60,22 @@
       return li;
     }));
   }
+  // the host's own chocolate photos for the basket
+  function listChocs() {
+    $('#chocs').replaceChildren(...chocs.map((p, i) => {
+      const li = document.createElement('li'), img = new Image(), input = document.createElement('input'), x = document.createElement('button');
+      img.src = p.data; input.value = p.caption; input.placeholder = t('chocPh'); input.maxLength = 40; input.oninput = () => p.caption = input.value;
+      x.type = 'button'; x.textContent = '✕'; x.onclick = () => { chocs.splice(i, 1); listChocs(); }; li.append(img, input, x); return li;
+    }));
+  }
+  $('#chocfiles').onchange = async e => {
+    $('#err').textContent = '';
+    for (const file of [...e.target.files]) {
+      if (chocs.length >= 8) { fail(new Error(t('maxChocs'))); break; }
+      try { chocs.push({ data: await shrink(file), caption: '' }); listChocs(); } catch (x) { fail(x); }
+    }
+    e.target.value = '';
+  };
   const audio = $('#track audio');
   function showTrack() {
     $('#track').hidden = !track;
@@ -98,7 +114,7 @@
   $('#preview').onclick = () => {
     if (needPhoto()) return;
     $('#create').hidden = true; audio.pause();
-    Museum.open({ ...data(), music: track && { url: track.data || track.url }, photos: photos.map(p => ({ url: p.data, caption: p.caption })) }, { onClose: show }).catch(x => { Museum.close(); show(); fail(x); });
+    Museum.open({ ...data(), music: track && { url: track.data || track.url }, photos: photos.map(p => ({ url: p.data, caption: p.caption })), chocs: chocs.map(p => ({ url: p.data, caption: p.caption })) }, { onClose: show }).catch(x => { Museum.close(); show(); fail(x); });
   };
   form.onsubmit = async e => {
     e.preventDefault();
@@ -108,8 +124,9 @@
     try {
       const path = editing ? `/api/rooms/${editing.id}?key=${encodeURIComponent(editing.key)}` : '/api/rooms';
       // photos already saved are only referred to, not uploaded again
-      const sent = photos.map(p => p.id !== undefined ? { keep: p.id, caption: p.caption } : { data: p.data, caption: p.caption });
-      const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data(), photos: sent, music: track ? (track.data ? { data: track.data, name: track.name } : { keep: track.id, name: track.name }) : null }) })
+      const slim = l => l.map(p => p.id !== undefined ? { keep: p.id, caption: p.caption } : { data: p.data, caption: p.caption });
+      const sent = slim(photos);
+      const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data(), photos: sent, chocs: slim(chocs), music: track ? (track.data ? { data: track.data, name: track.name } : { keep: track.id, name: track.name }) : null }) })
         .catch(() => { throw new Error(t('offline')); });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(t(res.status === 429 ? 'tooMany' : 'uploadFail'));
@@ -136,6 +153,7 @@
     for (const who of ['host', 'partner']) for (const k of ['name', 'title', 'gender', 'color']) set(`${who}_${k}`, room[who][k]);
     for (const w of WORDS) set('line_' + w, room.lines && room.lines[w]);
     track = room.music ? { id: room.music.id, name: room.music.name, url: room.music.url } : null; showTrack();
+    chocs.length = 0; chocs.push(...(room.chocs || []).map(p => ({ id: p.id, data: p.url, caption: p.caption })));
     photos.length = 0; photos.push(...room.photos.map(p => ({ id: p.id, data: p.url, caption: p.caption })));
     $('#make').dataset.t = 'save'; $('[data-t=photosHint]').dataset.t = 'swap';
     show(); setUI(lang);
@@ -160,7 +178,7 @@
       const room = await r.json(), key = hash.get('me') || (/^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : null);
       let own = hash.get('lang');
       try { own = own || localStorage.getItem('lang'); } catch {}
-      for (const p of room.photos) p.url = API + p.url;
+      for (const p of [...room.photos, ...(room.chocs || [])]) p.url = API + p.url;
       if (room.music) room.music.url = API + room.music.url;
       // the host may keep their own language; the partner gets the one the host chose
       const lang = (key && STRINGS[own] && own) || room.lang;
